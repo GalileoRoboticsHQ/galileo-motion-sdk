@@ -4,8 +4,8 @@
 #         -DANDROID_ABI=<abi> -DGALILEO_SDK_ROOT=<仓库根> ...
 #
 # 预编译库目录自适应两种仓库布局：
-#   - galileo_robot_sdk（对外仓）: lib/android/<ABI>/
-#   - ReDev_GRQ_SDK（源码仓）:     build/android-out/<ABI>/（本仓构建产物）
+#   - galileo-motion-sdk 预编译库目录: lib/android/<ABI>/
+#   - 本地交叉编译输出目录:             build/android-out/<ABI>/
 cmake_minimum_required(VERSION 3.22)
 project(galileo_jni LANGUAGES CXX)
 

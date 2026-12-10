@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# galileo_robot_sdk Android 构建：JNI 桥 + AAR + Demo App
+# galileo-motion-sdk Android 构建：JNI 桥 + AAR + Demo App
 #
 # 流程: 1. NDK 交叉编译 android/jni → libgalileo_jni.so（双 ABI）
 #       2. 将 libgalileo_jni.so 与 lib/android/<ABI>/ 下的 libgalileo_sdk.so、
@@ -40,7 +40,7 @@ JNILIBS="$SOURCE_DIR/android/galileo-robot-sdk/src/main/jniLibs"
 build_one_abi() {
   local ABI=$1
   [ -f "$SOURCE_DIR/lib/android/$ABI/libgalileo_sdk.so" ] || \
-    fail "缺少 lib/android/$ABI/libgalileo_sdk.so（由 ReDev_GRQ_SDK 仓产出后拷入）"
+    fail "缺少预编译库 lib/android/$ABI/libgalileo_sdk.so"
 
   local BUILD_DIR="$SOURCE_DIR/android/jni/build/$ABI"
   echo "==> 编译 JNI 桥 (ANDROID_ABI=$ABI)"

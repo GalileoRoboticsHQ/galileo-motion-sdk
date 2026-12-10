@@ -14,14 +14,17 @@
 ## 3. 目录结构
 ```
 .
-├── include/           # 头文件目录
-├── src/               # 源代码目录
-├── examples/          # 示例代码
-├── scripts/           # 脚本目录
-│   ├── build/         # 构建脚本
-│   └── launch/        # 公共脚本
-├── CMakeLists.txt     # 构建配置文件
-└── README.md          # 说明文档
+├── include/           # C++ 公开头文件与 LCM 状态数据结构
+├── lib/               # 预编译动态库（x86_64 / aarch64 / Android）
+├── thirdparty/        # 预编译通信依赖库与头文件（HermesMM / ZMQ / LCM）
+├── examples/          # C++ 原生控制示例与 ROS 2 桥接示例
+├── android/           # Android JNI 桥接、Java SDK 与 Demo App
+├── docs/              # 中英文 VitePress 在线 API 文档站源码
+├── script/build/      # Linux / Android 构建脚本
+├── CMakeLists.txt     # CMake 构建配置
+├── LICENSE            # MIT 开源许可证
+├── README.md          # 中文说明文档
+└── README_EN.md       # English README
 ```
 
 ## 4. 环境要求
@@ -44,32 +47,19 @@ tar -zxvf galileo_sdk_x.x.x.tar.gz
 ./galileo_sdk/launch/galileo_c1_sdk.launch.sh
 ```
 
-### Android 交叉编译（v1.2.0+）
+### Android 构建与 Demo App 安装
 
-前置依赖：Android NDK r27+（默认查找 `~/Android/Sdk/ndk/android-ndk-r27c`）、
-`thirdparty/lib/android/<ABI>/libHermesMM.so` 已就位（由 HermesMM 仓
-`scripts/build_android.sh` 产出的安卓版 1.1.0+ 拷入）。
+前置依赖：Android NDK r27+（可通过环境变量 `ANDROID_NDK` 指定）、Gradle 7.6+（`GRADLE_BIN`）、Android SDK（API 33）及 `adb`；手机开启「开发者选项 → USB 调试」并与机器人处于同一局域网网段。
 
 ```bash
-./script/build/build_android.sh arm64-v8a   # 或 x86_64 / all
-# 产物: build/android-out/<ABI>/ 下 libgalileo_sdk.so + libHermesMM.so +
-#       e1/c1_robot_control 可执行档（NDK 交叉编译的 CLI 验证程序）
-```
+# 1. 构建 JNI 库、AAR 与 Demo APK（真机使用 arm64-v8a，模拟器使用 x86_64）
+./script/build/build_android.sh arm64-v8a
+# 产物:
+#   android/galileo-robot-sdk/build/outputs/aar/
+#   android/demo-app/build/outputs/apk/debug/demo-app-debug.apk
 
-### APK 安装到安卓设备（Demo App，v1.2.0+）
-
-前置依赖：adb（本机位于 `~/Android/Sdk/platform-tools/`，建议加入 PATH）；
-手机开启「开发者选项 → USB 调试」并用 USB 连接电脑，`adb devices` 中可见设备。
-
-```bash
-# 1. 构建 APK（全流程: so -> JNI -> AAR/APK, 已有产物时增量）
-./script/build/build_android.sh arm64-v8a        # 真机用 arm64-v8a, 模拟器用 x86_64
-# APK 产物: android/demo-app/build/outputs/apk/debug/demo-app-debug.apk
-
-# 2. 安装到设备（-r 覆盖安装并保留应用数据）
+# 2. 安装并启动 Demo App（-r 覆盖安装并保留应用数据）
 adb install -r android/demo-app/build/outputs/apk/debug/demo-app-debug.apk
-
-# 3. 启动 Demo App
 adb shell am start -n com.galileo.robot.sdk.demo/.MainActivity
 
 # (可选) 卸载
@@ -77,18 +67,8 @@ adb uninstall com.galileo.robot.sdk.demo
 ```
 
 说明：
-- 手机需与机器人同网段，App 内填入机器人 IP 后连接（yaml 配置由 App 自动生成到应用目录）。
-- 排查问题用 `adb logcat` 看 Java 层日志/崩溃；HermesMM 的 C++ 日志走 std::cout，不会进 logcat。
-- 不装 App 的纯命令行验证方式见下一节「adb 直连真机功能验证」。
-
-### adb 直连真机功能验证（无需 APK/界面）
-
-```bash
-# 手机连接电脑（adb devices 可见）且与机器人同网段后：
-./script/build/push_android_test.sh <机器人IP> [arm64-v8a|x86_64] [e1|c1] [--push-only]
-# 脚本自动推送 so/可执行档/配置到 /data/local/tmp/galileo/ 并在 adb shell 中运行，
-# 体验与 Linux 主机运行 normal 示例一致；adb shell 进程可直接使用网络，无需 App 权限
-```
+- 手机需与机器人同网段，App 内填入机器人 IP 后即可连接（通信配置由 SDK 自动生成）。
+- 排查问题可通过 `adb logcat` 查看 Java 层日志与原生桥日志。
 
 ## 6. API 文档
 - 📖 **现代在线 API 文档站（推荐，支持中英文与全文检索）**：https://galileoroboticshq.github.io/galileo-motion-sdk/
@@ -114,9 +94,9 @@ adb uninstall com.galileo.robot.sdk.demo
 | `int32_t Move(PathPoint movePoint);` | 速度控制（x 前进、y 横移、yaw 旋转），建议约 10Hz 持续发送 |
 | `int32_t Passive();` | 被动/急停（关节松弛） |
 | `int32_t RealtimeMotionControl();` | 进入实时运动控制 |
-| `int32_t Recovery();` | **摔倒恢复**（v1.3.0 新增，与 `Passive()`/`StandUp()` 同级） |
+| `int32_t Recovery();` | **摔倒恢复**（与 `Passive()`/`StandUp()` 同级） |
 | `int32_t SetRobotPolicy(const std::string& policy);` | 下发运动策略，`policy` 取值见 6.3 对照表 |
-| `int32_t SetRobotAction(const std::string& action);` | 动作透传（mc_desired_group 通道，与 SetRobotPolicy 策略通道相互独立），`action` 与手柄动作一致：passive / joint_default / joint_down / rl_control / rl_control_recovery 等，以运控侧支持为准（需服务端 ≥ 1.2.0） |
+| `int32_t SetRobotAction(const std::string& action);` | 动作透传（`mc_desired_group` 通道，与 `SetRobotPolicy` 策略通道相互独立），`action` 与手柄动作一致：`passive` / `joint_default` / `joint_down` / `rl_control` / `rl_control_recovery` 等 |
 
 返回错误码：`0` 成功；`-2` 控制权不属于 SDK 用户；`-3` 控制动作为空；`-4` 安全保护触发；调用失败返回其他负值。
 
@@ -162,17 +142,17 @@ int code = state.GetRobotPolicyStatus();  // 查询当前策略数字码
 | 接口 | 说明 |
 | :--- | :--- |
 | `std::string GetSdkVersion();` | SDK 自身版本号 |
-| `std::string GetServerVersion();` | 机器人服务端版本号（v1.3.0 新增），用于版本兼容判断 |
-| `lcm_types::UserCommandScaleData GetUserCommandScale();` | 运动控制速度缩放系数（v1.3.0 新增，服务端 1kHz 透传） |
-| `lcm_types::JointStateData GetJointState();` | 关节状态：位置/速度/力矩（v1.3.0 新增，服务端 1kHz 透传） |
-| `lcm_types::ImuData GetImuData();` | IMU：加速度/角速度/四元数（v1.3.0 新增，服务端 1kHz 透传） |
-| `lcm_types::UserCommandData GetJoystickValue();` | 摇杆处理后速度：x/y/yaw（v1.4.0 新增，服务端按摇杆频率 100Hz 广播） |
+| `std::string GetServerVersion();` | 机器人服务端版本号，用于版本兼容判断 |
+| `lcm_types::UserCommandScaleData GetUserCommandScale();` | 运动控制速度缩放系数（服务端 1kHz 透传） |
+| `lcm_types::JointStateData GetJointState();` | 关节状态：位置/速度/力矩（服务端 1kHz 透传） |
+| `lcm_types::ImuData GetImuData();` | IMU：加速度/角速度/四元数（服务端 1kHz 透传） |
+| `lcm_types::UserCommandData GetJoystickValue();` | 摇杆处理后速度：x/y/yaw（服务端按摇杆频率 100Hz 广播） |
 
 以上三个 1kHz 接口的数据由机器人服务端从运动控制侧订阅后原样透传（话题 `sdk_status_user_command_scale` / `sdk_status_joint_state` / `sdk_status_imu`），getter 返回**最新一帧快照**；服务端尚未开始广播时返回默认构造值（不阻塞）。
 
 `GetJoystickValue()` 返回**摇杆处理后速度**（缩放/死区/低通/限幅之后、与下发运控一致的值），由服务端摇杆节点按摇杆频率（100Hz）在话题 `sdk_status_joystick` 广播；摇杆离线时停止广播，getter 保留最后一帧快照。Java 侧对应 `RobotStateClient.getJoystickValue()`（返回 `JoystickValue` model）。
 
-**性能提示（移动端必读，v1.4.1）**：`sdk_status_joint_state` / `sdk_status_imu` / `sdk_status_user_command_scale` 三路 1kHz 话题合计约 **2MB/s 下行流量**。安卓端若默认订阅，WiFi 链路排队会导致**速度指令与 RPC 出现秒级波动延迟（实测 1~5s）**，同时 3kHz 回调的 LCM 反序列化占用手机可观 CPU——因为 zenoh 上下行共享同一条 TCP 连接与空口，下行洪流会把上行小指令压在队列后面。因此：
+**性能提示（移动端必读）**：`sdk_status_joint_state` / `sdk_status_imu` / `sdk_status_user_command_scale` 三路 1kHz 话题合计约 **2MB/s 下行流量**。在 Wi-Fi 移动端链路下，如无高频状态读取需求建议保持关闭，避免下行大流量导致上行速度指令与 RPC 产生排队延迟：
 
 - **Java**：`GalileoRobotConfig.builder().subscribeHighRateData(false)`（**默认即 false**）——不使用 `getJointState()/getImuData()/getUserCommandScale()` 时保持关闭，需要时显式开启
 - **C++**：`RobotStateClient::Init()` 默认订阅（示例行为不变），移动场景可用 `Init(false)` 关闭；关闭后对应 getter 恒返回默认值（全 0），不阻塞
@@ -188,18 +168,18 @@ if (server_version.empty()) {
 }
 ```
 
-### 6.5 多客户端控制权仲裁（v1.4.0，需服务端 ≥ 1.1.0）
+### 6.5 多客户端控制权仲裁
 
-多个 galileo_robot_sdk 实例（不同设备）同时控制同一台机器人时，指令会互相覆盖导致数据混乱。v1.4.0 引入**服务端分配令牌的独占仲裁**：
+多个 `galileo-motion-sdk` 客户端实例同时连接同一台机器人时，通过**服务端分配令牌的独占仲裁**保证指令互不覆盖：
 
 - **身份**：进程首次调用控制类接口时，SDK 自动向服务端 `RegisterClient` 申请唯一令牌（服务端分配，构造上唯一；服务端重启后旧令牌作废）。对用户透明，同进程所有 Client 共享一个身份。
 - **独占**：`SetRobotControlMode("GalileoClientSdkControl")` 即"申请控制权"——空闲则绑定、自己则续约、被其他客户端持有时返回 false（服务端错误码 **-5**）。
-- **过滤**：持有者之外的速度指令/控制 RPC 一律被服务端丢弃/拒绝（错误码 **-6**）；速度话题改用带令牌的 `sdk_control_user_command_v2`。
-- **释放**：持有者 10s 无控制活动（看门狗）自动释放，此后需重新申请；持有者切出到其他模式亦释放。
+- **过滤**：持有者之外的速度指令/控制 RPC 一律被服务端丢弃/拒绝（错误码 **-6**）；速度话题使用带令牌的 `sdk_control_user_command_v2`。
+- **释放**：持有者 10s 无控制活动（看门狗）自动释放，此后需重新申请；也可主动调用 `ReleaseControl()` 显式安全释放。
 - **急停例外**：`Passive()` 保持任何客户端可调用（安全优先）。
-- **强制接管**：`ForceSetControlMode()` 越过 -5 直接夺权（服务端 FORCE 日志留痕），用于多 App 间的显式抢占。
+- **强制接管**：`ForceSetControlMode()` 越过 `-5` 直接夺权（服务端 FORCE 日志留痕），用于多客户端间的显式抢占。
 - **权限判断**：`IsControlMine()` 实时查询本进程是否持有控制权。
-- **兼容**：旧版服务端（< 1.1.0）自动降级 legacy 模式（无令牌、旧话题），行为与 v1.3.0 完全一致。
+- **兼容**：面对早期无令牌机制的服务端时自动降级为 legacy 模式。
 
 ```cpp
 // 典型用法（与 C++ 示例一致）:
@@ -224,7 +204,7 @@ if (state.IsControlMine()) {
 
 > 完整错误码与业务层处理建议见下文 **6.7 节**。
 
-### 6.6 客户端身份与手柄定向交权（v1.4.3，需服务端 ≥ 1.3.0）
+### 6.6 客户端身份与手柄定向交权
 
 最新结构下 SLAM 和 APP 都是 SDK 客户端。SDK 支持在注册时上报角色，手柄按键可按角色把控制权定向交给对应客户端：
 

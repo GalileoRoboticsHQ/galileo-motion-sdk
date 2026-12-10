@@ -14,14 +14,17 @@ Official high-level motion control and state telemetry SDK (**C++ / ROS 2 / Andr
 ## 3. Directory Structure
 ```
 .
-├── include/           # Header files
-├── src/               # Source code
-├── examples/          # Example code
-├── scripts/           # Scripts
-│   ├── build/         # Build scripts
-│   └── launch/        # Common scripts
-├── CMakeLists.txt     # Build configuration
-└── README.md          # Documentation
+├── include/           # Public C++ headers and LCM telemetry types
+├── lib/               # Prebuilt shared libraries (x86_64 / aarch64 / Android)
+├── thirdparty/        # Bundled communication libraries & headers (HermesMM / ZMQ / LCM)
+├── examples/          # Native C++ and ROS 2 bridge examples
+├── android/           # Android JNI bridge, Java SDK, and Demo App
+├── docs/              # Bilingual VitePress API documentation site
+├── script/build/      # Linux & Android build scripts
+├── CMakeLists.txt     # CMake build configuration
+├── LICENSE            # MIT License
+├── README.md          # Chinese README
+└── README_EN.md       # English README
 ```
 
 ## 4. Requirements
@@ -44,33 +47,19 @@ tar -zxvf galileo_sdk_x.x.x.tar.gz
 ./galileo_sdk/launch/galileo_c1_sdk.launch.sh
 ```
 
-### Android Cross-Compilation (v1.2.0+)
+### Android Build & Demo App Installation
 
-Prerequisites: Android NDK r27+ (looked up by default at `~/Android/Sdk/ndk/android-ndk-r27c`), and
-`thirdparty/lib/android/<ABI>/libHermesMM.so` in place (copied from the Android build 1.1.0+
-produced by `scripts/build_android.sh` in the HermesMM repository).
+Prerequisites: Android NDK r27+ (`ANDROID_NDK`), Gradle 7.6+ (`GRADLE_BIN`), Android SDK (API 33), and `adb`. Enable **Developer options → USB debugging** on the Android device and ensure it is on the same subnet as the robot.
 
 ```bash
-./script/build/build_android.sh arm64-v8a   # or x86_64 / all
-# Output: under build/android-out/<ABI>/ — libgalileo_sdk.so + libHermesMM.so +
-#         e1/c1_robot_control executables (NDK cross-compiled CLI verification programs)
-```
+# 1. Build JNI bridge, AAR, and Demo APK (arm64-v8a for real devices, x86_64 for emulators)
+./script/build/build_android.sh arm64-v8a
+# Outputs:
+#   android/galileo-robot-sdk/build/outputs/aar/
+#   android/demo-app/build/outputs/apk/debug/demo-app-debug.apk
 
-### Installing the APK on an Android Device (Demo App, v1.2.0+)
-
-Prerequisites: adb (located at `~/Android/Sdk/platform-tools/` on this machine; adding it to PATH is
-recommended); on the phone, enable Developer options → USB debugging and connect it to the computer
-via USB so the device shows up in `adb devices`.
-
-```bash
-# 1. Build the APK (full pipeline: so -> JNI -> AAR/APK; incremental when artifacts already exist)
-./script/build/build_android.sh arm64-v8a        # arm64-v8a for real devices, x86_64 for emulators
-# APK output: android/demo-app/build/outputs/apk/debug/demo-app-debug.apk
-
-# 2. Install to the device (-r reinstalls over the existing app and keeps app data)
+# 2. Install and launch the Demo App (-r keeps existing app data)
 adb install -r android/demo-app/build/outputs/apk/debug/demo-app-debug.apk
-
-# 3. Launch the Demo App
 adb shell am start -n com.galileo.robot.sdk.demo/.MainActivity
 
 # (Optional) Uninstall
@@ -78,20 +67,8 @@ adb uninstall com.galileo.robot.sdk.demo
 ```
 
 Notes:
-- The phone must be on the same network segment as the robot; enter the robot's IP in the app to connect (the yaml config is generated automatically by the app into its app directory).
-- For troubleshooting, use `adb logcat` to view Java-layer logs/crashes; HermesMM's C++ logs go to std::cout and do not appear in logcat.
-- For pure command-line verification without installing the app, see the next section "On-Device Functional Verification via Direct adb Connection".
-
-### On-Device Functional Verification via Direct adb Connection (no APK/UI needed)
-
-```bash
-# After the phone is connected to the computer (visible in adb devices) and is on the same
-# network segment as the robot:
-./script/build/push_android_test.sh <robot_ip> [arm64-v8a|x86_64] [e1|c1] [--push-only]
-# The script automatically pushes the .so files/executables/config to /data/local/tmp/galileo/
-# and runs them in adb shell, giving the same experience as running the normal example on a
-# Linux host; the adb shell process can use the network directly, no app permissions needed
-```
+- The phone must be on the same network segment as the robot; enter the robot's IP in the app to connect (the YAML config is generated automatically by the SDK).
+- Use `adb logcat` to inspect Java-layer and JNI logs.
 
 ## 6. API Documentation
 - 📖 **Interactive API Documentation Site (English / Chinese, full-text search)**: https://galileoroboticshq.github.io/galileo-motion-sdk/en/
@@ -117,9 +94,9 @@ Notes:
 | `int32_t Move(PathPoint movePoint);` | Velocity control (x: forward, y: lateral, yaw: rotation); recommended to send continuously at about 10 Hz |
 | `int32_t Passive();` | Passive / emergency stop (joints go slack) |
 | `int32_t RealtimeMotionControl();` | Enter real-time motion control |
-| `int32_t Recovery();` | **Fall recovery** (new in v1.3.0, same level as `Passive()`/`StandUp()`) |
+| `int32_t Recovery();` | **Fall recovery** (same level as `Passive()`/`StandUp()`) |
 | `int32_t SetRobotPolicy(const std::string& policy);` | Send down a motion policy; see the table in 6.3 for valid `policy` values |
-| `int32_t SetRobotAction(const std::string& action);` | Action passthrough (via the mc_desired_group channel, fully independent of the SetRobotPolicy policy channel); `action` matches the joystick actions: passive / joint_default / joint_down / rl_control / rl_control_recovery, etc., subject to what the motion-control side supports (requires server ≥ 1.2.0) |
+| `int32_t SetRobotAction(const std::string& action);` | Action passthrough (via the `mc_desired_group` channel, fully independent of `SetRobotPolicy`); e.g. `passive` / `joint_default` / `joint_down` / `rl_control` / `rl_control_recovery` |
 
 Return codes: `0` success; `-2` control ownership does not belong to the SDK user; `-3` control action is empty; `-4` safety protection triggered; other negative values on failure.
 
@@ -165,17 +142,17 @@ int code = state.GetRobotPolicyStatus();  // Query the numeric code of the curre
 | Interface | Description |
 | :--- | :--- |
 | `std::string GetSdkVersion();` | The SDK's own version |
-| `std::string GetServerVersion();` | Robot server-side version (new in v1.3.0), used for version compatibility checks |
-| `lcm_types::UserCommandScaleData GetUserCommandScale();` | Motion-control velocity scaling factor (new in v1.3.0, 1 kHz passthrough from the server) |
-| `lcm_types::JointStateData GetJointState();` | Joint state: position/velocity/torque (new in v1.3.0, 1 kHz passthrough from the server) |
-| `lcm_types::ImuData GetImuData();` | IMU: acceleration/angular velocity/quaternion (new in v1.3.0, 1 kHz passthrough from the server) |
-| `lcm_types::UserCommandData GetJoystickValue();` | Post-processed joystick velocity: x/y/yaw (new in v1.4.0, broadcast by the server at the joystick frequency of 100 Hz) |
+| `std::string GetServerVersion();` | Robot server-side version, used for version compatibility checks |
+| `lcm_types::UserCommandScaleData GetUserCommandScale();` | Motion-control velocity scaling factor (1 kHz passthrough from the server) |
+| `lcm_types::JointStateData GetJointState();` | Joint state: position/velocity/torque (1 kHz passthrough from the server) |
+| `lcm_types::ImuData GetImuData();` | IMU: acceleration/angular velocity/quaternion (1 kHz passthrough from the server) |
+| `lcm_types::UserCommandData GetJoystickValue();` | Post-processed joystick velocity: x/y/yaw (broadcast by the server at 100 Hz) |
 
 Data for the three 1 kHz interfaces above is subscribed by the robot server from the motion-control side and passed through as-is (topics `sdk_status_user_command_scale` / `sdk_status_joint_state` / `sdk_status_imu`); the getters return a **snapshot of the latest frame**, or a default-constructed value when the server has not started broadcasting yet (non-blocking).
 
-`GetJoystickValue()` returns the **post-processed joystick velocity** (after scaling/dead zone/low-pass/clipping — the same value that is sent to motion control); it is broadcast by the server's joystick node at the joystick frequency (100 Hz) on the topic `sdk_status_joystick`. Broadcasting stops when the joystick goes offline, and the getter keeps the last-frame snapshot. The Java counterpart is `RobotStateClient.getJoystickValue()` (returns a `JoystickValue` model).
+`GetJoystickValue()` returns the **post-processed joystick velocity** (after scaling/dead zone/low-pass/clipping — the same value that is sent to motion control); it is broadcast by the server's joystick node at 100 Hz on `sdk_status_joystick`. Broadcasting stops when the joystick goes offline, and the getter keeps the last-frame snapshot. The Java counterpart is `RobotStateClient.getJoystickValue()` (returns a `JoystickValue` model).
 
-**Performance note (must-read for mobile, v1.4.1)**: the three 1 kHz topics `sdk_status_joint_state` / `sdk_status_imu` / `sdk_status_user_command_scale` together produce roughly **2 MB/s of downstream traffic**. If subscribed by default on Android, queuing on the Wi-Fi link causes **second-scale fluctuating latency for velocity commands and RPCs (measured 1–5 s)**, while LCM deserialization in the 3 kHz-worth of callbacks consumes considerable phone CPU — because zenoh shares a single TCP connection and radio link between upstream and downstream, the downstream flood pushes the small upstream commands to the back of the queue. Therefore:
+**Performance note (mobile / Wi-Fi)**: the three 1 kHz topics `sdk_status_joint_state` / `sdk_status_imu` / `sdk_status_user_command_scale` together produce roughly **2 MB/s of downstream traffic**. Keep them disabled on Wi-Fi/mobile devices unless required to prevent downstream traffic from queuing uplink commands and RPCs:
 
 - **Java**: `GalileoRobotConfig.builder().subscribeHighRateData(false)` (**false by default**) — keep it off when `getJointState()/getImuData()/getUserCommandScale()` are not used, and enable it explicitly when needed
 - **C++**: `RobotStateClient::Init()` subscribes by default (example behavior unchanged); on mobile, use `Init(false)` to disable it. Once disabled, the corresponding getters always return default values (all zeros) and never block
@@ -191,18 +168,18 @@ if (server_version.empty()) {
 }
 ```
 
-### 6.5 Multi-Client Control Arbitration (v1.4.0, requires server ≥ 1.1.0)
+### 6.5 Multi-Client Control Arbitration
 
-When multiple galileo_robot_sdk instances (on different devices) control the same robot at the same time, commands overwrite each other and data becomes inconsistent. v1.4.0 introduces **exclusive arbitration with server-assigned tokens**:
+When multiple `galileo-motion-sdk` client instances connect to the same robot simultaneously, **exclusive arbitration with server-assigned tokens** ensures commands never collide:
 
 - **Identity**: when a process calls a control interface for the first time, the SDK automatically requests a unique token from the server via `RegisterClient` (assigned by the server, unique by construction; old tokens become invalid after a server restart). Transparent to users; all Clients within the same process share one identity.
-- **Exclusivity**: `SetRobotControlMode("GalileoClientSdkControl")` means "request control ownership" — binds when free, renews when already yours, returns false when held by another client (server error code **-5**).
-- **Filtering**: velocity commands/control RPCs from anyone other than the owner are dropped/rejected by the server (error code **-6**); the velocity topic switches to the token-carrying `sdk_control_user_command_v2`.
-- **Release**: if the owner has no control activity for 10 s, a watchdog releases ownership automatically, after which it must be requested again; switching the owner out to another mode also releases it.
+- **Exclusivity**: `SetRobotControlMode("GalileoClientSdkControl")` requests control ownership — binds when free, renews when already yours, returns `false` when held by another client (server error code **-5**).
+- **Filtering**: velocity commands/control RPCs from anyone other than the owner are dropped/rejected by the server (error code **-6**); velocity commands use the token-carrying `sdk_control_user_command_v2` topic.
+- **Release**: if the owner has no control activity for 10 s, a watchdog releases ownership automatically; you can also explicitly release ownership at any time via `ReleaseControl()`.
 - **E-stop exception**: `Passive()` remains callable by any client (safety first).
-- **Forced takeover**: `ForceSetControlMode()` bypasses the -5 error and seizes control directly (the server keeps a FORCE log entry), intended for explicit preemption between multiple apps.
+- **Forced takeover**: `ForceSetControlMode()` bypasses `-5` and seizes control directly (audited in server logs), intended for explicit preemption between multiple clients.
 - **Ownership check**: `IsControlMine()` queries in real time whether this process currently owns control.
-- **Compatibility**: with legacy servers (< 1.1.0) the SDK automatically degrades to legacy mode (no token, old topic), behaving exactly like v1.3.0.
+- **Compatibility**: automatically falls back to legacy mode when connected to older tokenless servers.
 
 ```cpp
 // Typical usage (matches the C++ examples):
@@ -227,7 +204,7 @@ if (state.IsControlMine()) {
 
 > See **Section 6.7** below for the complete error-code table and integration examples.
 
-### 6.6 Client Roles and Gamepad-Directed Handover (v1.4.3, requires server ≥ 1.3.0)
+### 6.6 Client Roles and Gamepad-Directed Handover
 
 In the latest architecture both SLAM and APP are SDK clients. The SDK can report a client role at registration, and the gamepad can hand control directly to the matching client:
 
