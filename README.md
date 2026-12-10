@@ -1,7 +1,9 @@
-# Robot Control SDK
+# Galileo Motion SDK
+
+[English](README_EN.md) | [📖 在线 API 文档 (中文)](https://galileoroboticshq.github.io/galileo-motion-sdk/) | [📖 Online API Docs (EN)](https://galileoroboticshq.github.io/galileo-motion-sdk/en/)
 
 ## 1. 仓库概述
-此仓库是用于控制机器人运动和获取机器人状态的软件开发工具包。
+此仓库是 Galileo 四足/轮足机器人的高层运动控制与整机状态遥测开发工具包（支持 **C++ / ROS 2 / Android**）。
 
 ## 2. 功能特性
 - 实时控制机器人运动（前进、后退、转向等）
@@ -89,7 +91,8 @@ adb uninstall com.galileo.robot.sdk.demo
 ```
 
 ## 6. API 文档
-核心 C++ 头文件参考：[sport_client.hpp](include/galileo/robot/e1/sport/sport_client.hpp)、[robot_state_client.hpp](include/galileo/robot/e1/robot_state/robot_state_client.hpp)、[client_token.hpp](include/galileo/robot/client/client_token.hpp)；Android 接口参考 [android/galileo-robot-sdk](android/galileo-robot-sdk/src/main/java/com/galileo/robot/sdk/)。
+- 📖 **现代在线 API 文档站（推荐，支持中英文与全文检索）**：https://galileoroboticshq.github.io/galileo-motion-sdk/
+- 源码内接口参考：[sport_client.hpp](include/galileo/robot/e1/sport/sport_client.hpp)、[robot_state_client.hpp](include/galileo/robot/e1/robot_state/robot_state_client.hpp)、[client_token.hpp](include/galileo/robot/client/client_token.hpp)、[android/galileo-robot-sdk](android/galileo-robot-sdk/src/main/java/com/galileo/robot/sdk/)。
 
 ### 6.1 支持机型
 | 机型 | C++ 命名空间 | 头文件路径 | 说明 |
@@ -390,20 +393,4 @@ normal 示例中的 `-n` / `--loop-count` 用于配置整套运动指令的执�
 ## 10. SDK版本说明
 | SDK版本 | 发布日期 | 主要更新内容 |
 |---------|------------|----------------------|
-| v1.0.0  | 2025-12-15 | SDK初版发布           |
-| v1.0.1  | 2025-12-17 | 添加GPS数据获取接口    |
-| v1.0.2  | 2025-12-17 | 支持aarch64架构       |
-| v1.0.3  | 2026-03-31 | 支持ROS2桥接功能      |
-| v1.0.4  | 2026-04-16 | 支持C1系列产品      |
-| v1.0.5  | 2026-06-18 | zenoh通讯替代lcm通讯      |
-| v1.1.0  | 2026-06-23 | 状态数据pub/sub传输（100Hz）、添加关节温度监控 |
-| v1.1.1  | 2026-07-21 | 修复与 rmw_zenoh 共存段错误 |
-| v1.2.0  | 2026-08-20 | 支持 Android 交叉编译（arm64-v8a/x86_64）与 adb 真机功能验证 |
-| v1.3.0  | 2026-09-07 | 支持 C1W/E1W/X1W 机型；新增摔倒恢复接口 Recovery()；新增服务端版本查询 GetServerVersion()（旧版服务端兼容返回空串）；新增 1kHz 高频状态透传接口（速度缩放/关节状态/IMU）；补充策略名称与数字码对照表；Android JNI/Java 同步 |
-| v1.4.0  | 2026-09-15 | 多客户端控制权仲裁：服务端分配令牌（RegisterClient 自动注册）、强制切换 ForceSetControlMode()、权限判断 IsControlMine()；速度指令改用带令牌的 sdk_control_user_command_v2 话题；新增摇杆值获取 GetJoystickValue()（服务端按摇杆频率 100Hz 广播）；修复退出段错误与 Ctrl+C 崩溃；旧版服务端自动降级兼容 |
-| v1.4.1  | 2026-09-23 | 修复安卓端运动/RPC 秒级波动延迟 | 根因：SDK 无条件订阅三路 1kHz 高频话题（joint_state/imu/scale，合计 ~2MB/s 下行），WiFi 链路排队导致上行速度指令与 RPC 延迟 1~5s 波动、手机 CPU 被反序列化占用。修复：高频订阅改为按需开启——Java `subscribeHighRateData`（**默认 false**），C++ `Init(bool)`（默认 true 保持示例行为不变） |
-| v1.4.2  | 2026-10-16 | 新增动作透传接口 `SetRobotAction()`（mc_desired_group 通道，与 SetRobotPolicy 策略通道相互独立）；服务端将 StandUp/StandDown/RealtimeMotionControl/Recovery/SetRobotAction 收敛为同一动作透传实现（旧 RPC 方法名保留注册兼容旧版 SDK，Passive 急停免鉴权特例不变），服务端版本升至 1.2.0；**SDK 侧 StandUp/StandDown/RealtimeMotionControl/Recovery 内部改走 SetRobotAction 通道（需服务端 ≥ 1.2.0，Passive 仍走专用免鉴权通道）**；Android JNI/Java 同步 |
-| v1.4.3  | 2026-11-09 | 新增客户端角色 `galileo-slam`/`galileo-app`（`SetClientRole`，注册时上报），手柄 RB+A/RB+Y 按角色定向交权；新增控制身份查询 `GetControlIdentity()`；物理手柄接管期间客户端改模式/Force 返回 `-8`；需服务端 ≥ 1.3.0 |
-| v1.4.4  | 2026-11-09 | 同步服务端电池类型变更：`BatteryStatusData` 温度/电芯电压改为变长数组（`temperature_count`/`battery_cell_count`），新增 `cell_balance_status` 与 `battery_model` 字段；修复旧类型哈希不匹配导致电池状态订阅无法解码（`GetChargePercentage()` 退回 RPC 报错）；Android Java `BatteryStatus` 增加对应字段，数组长度改为按实际下发；示例同步 |
-| v1.4.5  | 2026-11-18 | 修复物理手柄锁死风险：手柄离线超过 2s 自动解除物理锁；新增显式恢复接口 `ReleaseGamepadOverride(reason)`（需服务端 ≥ 1.3.1，服务端记录调用令牌与原因审计日志）；`ForceSetControlMode()` 错误码原样透传（可区分 -5 被占用 / -7 令牌非法 / -8 物理手柄接管）；服务端角色表跟随客户端注册表清理，无活跃角色客户端时自动复位物理锁；同一接管组合键在已处于遥控模式时不再重复上锁（仅提示交权键）；Android JNI/Java 同步 |
-| v1.4.6  | 2026-11-18 | 新增客户端心跳 `SportClient::Heartbeat()`（需服务端 ≥ 1.3.2；Android JNI/Java 同步）。角色客户端在非控制状态每 5s 心跳一次，服务端据此维护活跃时间；手柄定向交权只选择活跃窗口（120s）内的客户端，避免把控制权交给已退出的进程。ROS2 wrapper 已内置周期心跳 |
+| v1.4.6  | 2026-12-10 | 开源首版发布：支持 C1 / C1W / E1 / E1W / X1W 机型（C++ / ROS 2 / Android）；涵盖运动控制（动作透传与策略切换）、多客户端令牌仲裁与角色隔离、内置 3s 自动心跳与服务端重启 `-7` 无感重连、显式释放控制权 `ReleaseControl()`，以及 100Hz/1kHz 状态遥测订阅与中英文现代 API 文档站 |

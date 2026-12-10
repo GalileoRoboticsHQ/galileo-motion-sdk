@@ -1,7 +1,9 @@
-# Robot Control SDK
+# Galileo Motion SDK
+
+[简体中文](README.md) | [📖 Online API Docs (EN)](https://galileoroboticshq.github.io/galileo-motion-sdk/en/) | [📖 在线 API 文档 (中文)](https://galileoroboticshq.github.io/galileo-motion-sdk/)
 
 ## 1. Repository Overview
-This repository is a software development kit (SDK) for controlling robot motion and retrieving robot state.
+Official high-level motion control and state telemetry SDK (**C++ / ROS 2 / Android**) for Galileo quadruped and wheeled-legged robots.
 
 ## 2. Features
 - Real-time robot motion control (forward, backward, turning, etc.)
@@ -92,7 +94,8 @@ Notes:
 ```
 
 ## 6. API Documentation
-Core C++ headers: [sport_client.hpp](include/galileo/robot/e1/sport/sport_client.hpp), [robot_state_client.hpp](include/galileo/robot/e1/robot_state/robot_state_client.hpp), [client_token.hpp](include/galileo/robot/client/client_token.hpp); Android Java API: [android/galileo-robot-sdk](android/galileo-robot-sdk/src/main/java/com/galileo/robot/sdk/).
+- 📖 **Interactive API Documentation Site (English / Chinese, full-text search)**: https://galileoroboticshq.github.io/galileo-motion-sdk/en/
+- Source headers: [sport_client.hpp](include/galileo/robot/e1/sport/sport_client.hpp), [robot_state_client.hpp](include/galileo/robot/e1/robot_state/robot_state_client.hpp), [client_token.hpp](include/galileo/robot/client/client_token.hpp), [android/galileo-robot-sdk](android/galileo-robot-sdk/src/main/java/com/galileo/robot/sdk/).
 
 ### 6.1 Supported Models
 | Model | C++ Namespace | Header Path | Notes |
@@ -377,20 +380,4 @@ For questions, contact the project maintainers or open an Issue.
 ## 10. SDK Version History
 | SDK Version | Release Date | Major Changes |
 |---------|------------|----------------------|
-| v1.0.0  | 2025-12-15 | Initial SDK release           |
-| v1.0.1  | 2025-12-17 | Added GPS data retrieval interface    |
-| v1.0.2  | 2025-12-17 | aarch64 architecture support       |
-| v1.0.3  | 2026-03-31 | ROS2 bridging support      |
-| v1.0.4  | 2026-04-16 | C1 product line support      |
-| v1.0.5  | 2026-06-18 | zenoh communication replaces LCM      |
-| v1.1.0  | 2026-06-23 | State data switched to pub/sub transport (100 Hz); added joint temperature monitoring |
-| v1.1.1  | 2026-07-21 | Fixed segfault when coexisting with rmw_zenoh |
-| v1.2.0  | 2026-08-20 | Android cross-compilation (arm64-v8a/x86_64) and on-device verification via adb |
-| v1.3.0  | 2026-09-07 | C1W/E1W/X1W model support; new fall-recovery interface Recovery(); new server version query GetServerVersion() (returns empty string on legacy servers for compatibility); new 1 kHz high-rate state passthrough interfaces (velocity scale/joint state/IMU); added policy name / numeric code reference table; Android JNI/Java sync |
-| v1.4.0  | 2026-09-15 | Multi-client control arbitration: server-assigned tokens (automatic RegisterClient), forced takeover ForceSetControlMode(), ownership check IsControlMine(); velocity commands moved to the token-carrying sdk_control_user_command_v2 topic; new joystick value getter GetJoystickValue() (broadcast by the server at the 100 Hz joystick frequency); fixed exit segfault and Ctrl+C crash; automatic legacy fallback for old servers |
-| v1.4.1  | 2026-09-23 | Fixed second-scale fluctuating motion/RPC latency on Android. Root cause: the SDK unconditionally subscribed to three 1 kHz high-rate topics (joint_state/imu/scale, ~2 MB/s downstream combined); Wi-Fi link queuing caused 1–5 s fluctuating latency for upstream velocity commands and RPCs, and deserialization consumed considerable phone CPU. Fix: high-rate subscriptions became opt-in — Java `subscribeHighRateData` (**default false**), C++ `Init(bool)` (default true, keeping example behavior unchanged) |
-| v1.4.2  | 2026-10-16 | New action-passthrough interface `SetRobotAction()` (mc_desired_group channel, fully independent of the SetRobotPolicy policy channel); the server consolidated StandUp/StandDown/RealtimeMotionControl/Recovery/SetRobotAction into a single action-passthrough implementation (old RPC method names remain registered for compatibility with older SDKs; the Passive e-stop authentication-free special case is unchanged), server version bumped to 1.2.0; **on the SDK side, StandUp/StandDown/RealtimeMotionControl/Recovery now go through the SetRobotAction channel internally (requires server ≥ 1.2.0; Passive still uses the dedicated authentication-free channel)**; Android JNI/Java sync |
-| v1.4.3  | 2026-11-09 | New client roles `galileo-slam`/`galileo-app` (`SetClientRole`, reported at registration); gamepad RB+A/RB+Y hand control to the matching role; new control-identity query `GetControlIdentity()`; client mode changes/Force return `-8` while the physical gamepad has taken over; requires server ≥ 1.3.0 |
-| v1.4.4  | 2026-11-09 | Synced the server-side battery type change: `BatteryStatusData` temperature/cell arrays are now variable-length (`temperature_count`/`battery_cell_count`), with new `cell_balance_status` and `battery_model` fields; fixes battery-status subscription decode failure caused by the old type fingerprint mismatch (`GetChargePercentage()` fell back to RPC and errored); Android `BatteryStatus` Java model updated accordingly, arrays sized to actual data; examples synced |
-| v1.4.5  | 2026-11-18 | Fixed physical-gamepad lockout risks: the physical override lock is released automatically after the gamepad stays offline for >2 s; new explicit recovery API `ReleaseGamepadOverride(reason)` (requires server ≥ 1.3.1; the server audits the caller token and reason); `ForceSetControlMode()` now passes server error codes through (distinguishing -5 held by another client / -7 invalid token / -8 physical gamepad override); the server prunes role entries together with the client registry and resets the override flag when no active role client remains; pressing the takeover combo while already in joystick mode no longer re-arms the lock (it only prints a handback hint); Android JNI/Java synced |
-| v1.4.6  | 2026-11-18 | New client heartbeat `SportClient::Heartbeat()` (requires server ≥ 1.3.2; Android JNI/Java synced). Role clients heartbeat every 5 s even when not controlling; the server uses it to track liveness, and gamepad-directed handover only selects clients active within the 120 s window, preventing handover to exited processes. The ROS2 wrapper sends the heartbeat periodically |
+| v1.4.6  | 2026-12-10 | Initial public release: supports C1 / C1W / E1 / E1W / X1W models across C++, ROS 2, and Android; includes motion control (action passthrough & policy switching), multi-client token arbitration & role isolation, built-in 3s auto-heartbeat & `-7` server-restart auto-reconnection, explicit `ReleaseControl()`, 100 Hz / 1 kHz state telemetry, and bilingual online API documentation site |

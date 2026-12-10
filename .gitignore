@@ -8,3 +8,8 @@ output/
 android/.gradle/
 android/local.properties
 !script/build/
+
+# VitePress documentation build artifacts
+docs/node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
