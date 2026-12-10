@@ -43,7 +43,7 @@ export default defineConfig({
           { text: '开发指南', link: '/guide/getting-started' },
           { text: 'API 参考', link: '/api/cpp-sport-client' },
           { text: '策略与错误码', link: '/api/policies-and-errors' },
-          { text: 'v1.4.6', link: 'https://github.com/GalileoRoboticsHQ/galileo-motion-sdk' }
+          { text: 'v1.4.6', link: 'https://github.com/GalileoRoboticsHQ/galileo-motion-sdk/releases/tag/v1.4.6' }
         ],
         sidebar: {
           '/guide/': [
@@ -109,7 +109,7 @@ export default defineConfig({
           { text: 'Guide', link: '/en/guide/getting-started' },
           { text: 'API Reference', link: '/en/api/cpp-sport-client' },
           { text: 'Policies & Errors', link: '/en/api/policies-and-errors' },
-          { text: 'v1.4.6', link: 'https://github.com/GalileoRoboticsHQ/galileo-motion-sdk' }
+          { text: 'v1.4.6', link: 'https://github.com/GalileoRoboticsHQ/galileo-motion-sdk/releases/tag/v1.4.6' }
         ],
         sidebar: {
           '/en/guide/': [
