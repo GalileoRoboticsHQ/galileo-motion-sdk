@@ -1,0 +1,26 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.galileo.robot.sdk.demo'
+    compileSdk 33
+
+    defaultConfig {
+        applicationId "com.galileo.robot.sdk.demo"
+        minSdk 26
+        targetSdk 33
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation project(':galileo-robot-sdk')
+}

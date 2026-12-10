@@ -1,0 +1,19 @@
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'com.galileo.robot.sdk'
+    compileSdk 33
+
+    defaultConfig {
+        minSdk 26
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    // jniLibs 默认取 src/main/jniLibs/<abi>/*.so（由 script/build/build_android.sh 填充）
+}
+
+dependencies {
+    // 无第三方依赖
+}

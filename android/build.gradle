@@ -1,0 +1,6 @@
+// 根工程：Galileo Robot SDK for Android
+// AGP 7.4.x + Gradle 7.6.x + JDK 11
+plugins {
+    id 'com.android.library' version '7.4.2' apply false
+    id 'com.android.application' version '7.4.2' apply false
+}

@@ -1,0 +1,32 @@
+HermesMM:
+  channel:
+    backends:
+      - type: zenoh
+        name: zenoh-default
+        options:
+          mode: "peer"
+          connect: "tcp/{server_ip}:7450"
+          multicast_scouting: false
+          log_level: "warn"
+          pub_topics_options:
+            - topic_name: "(.*)"
+              shm_enabled: false
+              low_latency: true
+          sub_topics_options:
+            - topic_name: "(.*)"
+              shm_enabled: false
+    pub_topics_options:
+      - topic_name: "(.*)"
+        enable_backends: [zenoh-default]
+    sub_topics_options:
+      - topic_name: "(.*)"
+        enable_backends: [zenoh-default]
+  rpc:
+    backends:
+      - type: zmq
+        name: zmq_client
+        options:
+          zmq_address: "tcp://{server_ip}:5555"
+          clients_options:
+            - func_name: "(.*)"
+              shm_enabled: false

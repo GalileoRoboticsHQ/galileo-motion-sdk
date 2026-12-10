@@ -1,0 +1,10 @@
+build/
+**/build/
+_deps
+.vscode/
+output/
+
+# android
+android/.gradle/
+android/local.properties
+!script/build/
