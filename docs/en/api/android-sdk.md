@@ -70,6 +70,6 @@ try (GalileoRobot robot = GalileoRobot.create(context, config)) {
 | `getChargeState()` / `getChargePercentage()` / `getBatteryStatus()` | `boolean` / `float` / `BatteryStatus` | Battery state & detailed cells/temps |
 | `getRobotSystemErrorCode()` / `getRobotBatteryErrorCode()` | `int` | System & battery fault codes |
 | `getRobotControlMode()` / `getRobotMotionStatus()` / `getRobotPolicyStatus()` | `String` / `String` / `int` | Mode, motion status, and policy code |
-| `getRobotGgaData()` / `getRobotRmcData()` | `RobotGgaData` / `RobotRmcData` | GPS fix & speed |
+| `getRobotGnssData()` | `RobotGnssData` | GNSS / RTK fix (replaces legacy `getRobotGgaData()`/`getRobotRmcData()` since v1.6.0; includes `devicePresent`, `presenceState`, `fixValid`, `fixQuality`, `source`, `vendor`, `model`, `latitude`, `longitude`, `altitude`, `numSatellites`, `speedKnots`, `headingDeg`) |
 | `getJointTemperature()` / `getJoystickValue()` | `JointTemperature` / `JoystickValue` | Joint temps & 100 Hz joystick velocity |
 | `getUserCommandScale()` / `getJointState()` / `getImuData()` | Models | 1 kHz telemetry (requires `subscribeHighRateData(true)`) |

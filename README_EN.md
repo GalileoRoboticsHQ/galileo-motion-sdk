@@ -6,10 +6,12 @@
 Official high-level motion control and state telemetry SDK (**C++ / ROS 2 / Android**) for Galileo quadruped and wheeled-legged robots.
 
 ## 2. Features
-- Real-time robot motion control (forward, backward, turning, etc.)
-- Retrieves robot position, velocity, battery status, and other information
-- Supports multiple communication protocols for interacting with robot hardware
-- Provides friendly APIs for upper-layer applications
+- Real-time robot motion control (velocity streaming, posture actions, and policy switching)
+- Multi-client token arbitration, physical gamepad priority lock, role isolation, and built-in 3s auto-heartbeat recovery
+- 100 Hz / 1 kHz telemetry subscriptions (battery, joint temperatures & per-joint over-temp diagnostics, joint states, IMU, joystick)
+- Adaptive external positioning/sensing (RTK / UWB / standalone 4G-GPS plug-and-play detection, source switching, and downlink configuration)
+- MCU3 peripheral control (headlight, quiet/balanced/performance & custom fan control, RGB LED, radar power, host hardware E-Stop) plus dynamic capability & system FSM health queries
+- Cross-platform native support for Linux (`x86_64` / `aarch64`) C++, ROS 2 Humble, and Android (`arm64-v8a` / `x86_64`)
 
 ## 3. Directory Structure
 ```
@@ -141,12 +143,22 @@ int code = state.GetRobotPolicyStatus();  // Query the numeric code of the curre
 ### 6.4 State Query Interfaces (RobotStateClient)
 | Interface | Description |
 | :--- | :--- |
-| `std::string GetSdkVersion();` | The SDK's own version |
+| `std::string GetSdkVersion();` | The SDK's own version (e.g. `"1.6.5"`) |
 | `std::string GetServerVersion();` | Robot server-side version, used for version compatibility checks |
 | `lcm_types::UserCommandScaleData GetUserCommandScale();` | Motion-control velocity scaling factor (1 kHz passthrough from the server) |
 | `lcm_types::JointStateData GetJointState();` | Joint state: position/velocity/torque (1 kHz passthrough from the server) |
 | `lcm_types::ImuData GetImuData();` | IMU: acceleration/angular velocity/quaternion (1 kHz passthrough from the server) |
 | `lcm_types::UserCommandData GetJoystickValue();` | Post-processed joystick velocity: x/y/yaw (broadcast by the server at 100 Hz) |
+| `RobotGnssData GetRobotGnssData();` | Primary GNSS fix (RTK-first by default, switchable, with adaptive plug-and-play detection; server ≥ 1.5.0) |
+| `RobotGnssData GetRobotRtkData();` / `GetRobotGpsData();` | Dedicated RTK channel / standalone 4G-GPS channel data (server ≥ 1.5.0) |
+| `RobotGnssSystemData GetRobotGnssSystemData();` | Full GNSS system snapshot (`active_source` / `preferred_source` / `active` / `rtk` / `gps`) |
+| `RobotUwbData GetRobotUwbData();` | UWB ranging / AOA positioning and living-body radar status (server ≥ 1.5.0) |
+| `ExternalSensorInventory GetExternalSensors();` | RPC inventory of configured external sensors (presence state, vendor, model, firmware, writability; server ≥ 1.5.0) |
+| `McuBoardStatus GetMcuBoardStatus(bool refresh = false);` | MCU3 board status, dual-channel fan duty & thermal profile, RGB LED, hardware E-Stop source, and capability flags (server ≥ 1.4.0) |
+| `std::string GetFanDefaultProfile();` | Active default fan thermal profile: `"quiet"` / `"balanced"` / `"performance"` (server ≥ 1.5.5) |
+| `RobotCapabilities GetRobotCapabilities();` / `GetRobotCapabilitiesJson();` | Dynamic per-model hardware capabilities, policy permissions, and external sensor inventory (server ≥ 1.5.1 with fallback) |
+| `std::string GetSystemStatusJson();` | Full system FSM lifecycle stage, safety flags, subsystem online status, and active faults JSON (server ≥ 1.5.2) |
+| `JointOverTempStatus GetJointOverTempStatus();` | Per-joint motor & driver over-temperature diagnostics (index, name, temp, threshold; server ≥ 1.5.4) |
 
 Data for the three 1 kHz interfaces above is subscribed by the robot server from the motion-control side and passed through as-is (topics `sdk_status_user_command_scale` / `sdk_status_joint_state` / `sdk_status_imu`); the getters return a **snapshot of the latest frame**, or a default-constructed value when the server has not started broadcasting yet (non-blocking).
 
@@ -305,6 +317,44 @@ robot_control.ReleaseControl();
 | `-8` | Physical gamepad override active (physical priority) | Hand back via gamepad button, or call `ReleaseGamepadOverride(reason)` for remote recovery before taking control |
 | `-1` | Network/RPC timeout or unsupported by older server | Check network connectivity, server status, or server version |
 | `-2` / `-3` / `-4` | Invalid parameter or unsupported state | Original server action/mode error semantics; verify requested action or policy |
+| `-9` | Disabled by server config, read-only channel, unsupported hardware capability, or MCU3 not ready | Query `GetRobotCapabilities()` (`supported && allowed`) before calling |
+| `-10` | Peripheral is not in `"custom"` policy mode | Call `SetFanControlMode("custom")` or `SetLedControlMode("custom")` first |
+| `-11` | External sensor not present / offline, or system FSM not ready | Check `device_present` / `GetExternalSensors()` before issuing control |
+| `-12` | Fault is not clearable (active physical hazard or hardware reset required) | Resolve the physical E-Stop / hardware fault first or power-cycle the robot |
+
+### 6.8 MCU3 Peripherals, Thermal Profiles & Host Hardware E-Stop
+
+The following `SportClient` APIs **do not require motion control ownership** (subject to per-model hardware capabilities and server policy configuration):
+
+| Method (`SportClient`) | Description | Server |
+| :--- | :--- | :---: |
+| `SetLightControl(bool on)` | Headlight switch (MCU3 `0x41`) | ≥ 1.4.0 |
+| `SetFanControlMode("default" \| "custom")` | Switch fan policy between `"default"` thermal controller and `"custom"` SDK control | ≥ 1.4.0 |
+| `SetFanDefaultProfile("quiet" \| "balanced" \| "performance")` | Switch `"default"` thermal sub-profile (persisted across reboots) | ≥ 1.5.5 |
+| `SetFanDuty(int16_t ch1_pct, int16_t ch2_pct)` | Set dual-channel fan duty (`0~100%`, `-1` keeps unchanged; requires `"custom"`; persisted on server ≥ 1.5.5) | ≥ 1.4.0 |
+| `SetFanPower(bool on)` | Master fan power switch (requires `"custom"`) | ≥ 1.4.0 |
+| `SetLedControlMode("default" \| "custom")` | Switch RGB LED policy between `"default"` FSM lighting and `"custom"` SDK color | ≥ 1.4.0 |
+| `SetLedColor(r, g, b, period_ms, mode)` | Set RGB brightness (`0~100`), period (`≥ 100 ms`), and mode (`0` solid / `1` blink / `2` breathe; persisted on server ≥ 1.5.5) | ≥ 1.4.0 |
+| `SetRadarPower(bool on)` | LiDAR / radar power switch (MCU3 `0x50`) | ≥ 1.4.0 |
+| `ResetImu()` / `ResetMcu()` | Hardware IMU reset / MCU3 software reset (high-risk; USB disconnects briefly) | ≥ 1.4.0 |
+| `SetHardwareEstop(bool enable, const std::string& source = "sdk")` | Trigger/release host hardware E-Stop (MCU3 `0x45`); `source` accepts `"sdk"` / `"web"` / `"joystick"` and updates `McuBoardStatus::estop_source` | ≥ 1.5.3 |
+
+### 6.9 Adaptive External Sensors (RTK / UWB / 4G-GPS)
+
+> **v1.6.0 Migration Note**: Legacy `GetRobotGgaData()` / `GetRobotRmcData()` (and Android `RobotGgaData` / `RobotRmcData`) have been removed and replaced by unified `RobotGnssData` / `RobotUwbData` with adaptive plug-and-play detection. When a sensor is unplugged or times out, `device_present == 0` and `device_state == 0 (NOT_PRESENT)`.
+
+- **Telemetry (`RobotStateClient`)**: `GetRobotGnssData()` (active primary GNSS, RTK-first by default), `GetRobotRtkData()`, `GetRobotGpsData()`, `GetRobotGnssSystemData()`, `GetRobotUwbData()`, `GetExternalSensors()`; Android provides `RobotStateClient.getRobotGnssData()`.
+- **Downlink Controls (`SportClient`, no motion ownership required)**:
+  - GNSS source & standalone GPS: `SetGnssSource("rtk"|"gps"|"auto")` (returns `-11` and keeps active source if target is offline), `SetGpsPower(enable)`;
+  - RTK configuration: `SetRtkDiffLink(mode, save_and_reboot)`, `SetRtkNtripConfig(...)`, `SetRtk4gEnable(...)`, `SetRtkMessageRate(msg, interval_sec, port)` (max 10 Hz / `≥ 0.1 s`), `ActivateRtkAccount(...)`, `SaveRtkConfig()`, `RebootRtk()`, `SendRtkCommand(raw_cmd, resp)`;
+  - UWB configuration: `SetUwbRanging(enable, session_id)`, `SetUwbSentry(cmd)`, `SetUwbStartMode(mode)`, `SetUwbPositionOutput(mode)`, `SwitchUwbTarget(...)`, `SetUwbOffsets(angle_deg, dist_cm)`, `RebootUwb()`;
+  - Generic extensible entry: `ControlExternalSensor(sensor_id, action, params_json, response_out)`.
+
+### 6.10 Dynamic Capabilities, System FSM Health & Joint Over-Temp Diagnostics
+
+- **Dynamic Capabilities (≥ 1.5.1)**: Call `GetRobotCapabilities()` or `GetRobotCapabilitiesJson()` to query the robot model, per-peripheral `supported`/`allowed` flags, and configured external sensor inventory for adaptive upper-layer UIs and applications.
+- **System FSM & Fault Clearing (≥ 1.5.2)**: Call `GetSystemStatusJson()` to inspect lifecycle state (`booting`/`ready`/`degraded`/`fault`/`estop`), hardware safety flags, subsystem connectivity, and active faults; clear recoverable/latched faults via `SportClient::ClearSystemFault(item_id)` (`""` clears all clearable faults).
+- **Per-Joint Over-Temperature Diagnostics (≥ 1.5.4)**: Call `GetJointOverTempStatus()` to retrieve joint names, peak temperatures, and exact lists of over-temperature motors (`overtemp_motors`) and driver boards (`overtemp_drivers`).
 
 ## 7. Examples
 See the [examples/](examples/) directory for more usage examples.
@@ -357,4 +407,11 @@ For questions, contact the project maintainers or open an Issue.
 ## 10. SDK Version History
 | SDK Version | Release Date | Major Changes |
 |---------|------------|----------------------|
+| v1.6.5  | 2026-12-16 | Added default fan thermal sub-profiles `SetFanDefaultProfile("quiet"\|"balanced"\|"performance")` and `GetFanDefaultProfile()`; extended `McuBoardStatus` with thermal mode, SoC temperature, and per-zone dominant heat sources; supports power-cycle persistence for fan profiles, custom fan duty, and custom RGB LED on server ≥ 1.5.5 |
+| v1.6.4  | 2026-12-15 | Added per-joint motor & driver over-temperature diagnostics `GetJointOverTempStatus()` (`JointOverTempStatus` / `OverTempJointInfo`) with exact joint index, name, temperature, and threshold (server ≥ 1.5.4 with automatic fallback) |
+| v1.6.3  | 2026-12-15 | Added host hardware E-Stop API `SetHardwareEstop(enable, source)` (MCU3 `0x45`, bypasses motion ownership) and `McuBoardStatus` fields `host_estop_active`, `physical_estop_active`, and `estop_source` to distinguish joystick / web / SDK / physical E-Stop triggers (server ≥ 1.5.3) |
+| v1.6.2  | 2026-12-15 | Added system FSM health query `GetSystemStatusJson()` and fault clearing `ClearSystemFault(item_id)`; added error code `-12` (fault not clearable); requires server ≥ 1.5.2 |
+| v1.6.1  | 2026-12-14 | Added dynamic capability discovery `GetRobotCapabilities()` / `GetRobotCapabilitiesJson()` and `McuBoardStatus::cap_*` hardware flags for per-model adaptive peripheral control (server ≥ 1.5.1 with automatic fallback) |
+| v1.6.0  | 2026-12-14 | **[Breaking Change]** Re-architected adaptive external sensors (RTK / UWB / standalone 4G-GPS): removed legacy `GetRobotGgaData()` / `GetRobotRmcData()` / `GpsStatusData` and Android `RobotGgaData` / `RobotRmcData`; added `GetRobotGnssData()` / `GetRobotRtkData()` / `GetRobotGpsData()` / `GetRobotGnssSystemData()` / `GetRobotUwbData()` / `GetExternalSensors()` and full downlink controls; added Android `getRobotGnssData()` (`RobotGnssData`); added error code `-11`; removed 11 unused legacy LCM headers (server ≥ 1.5.0) |
+| v1.5.0  | 2026-12-12 | Added MCU3 board status query `GetMcuBoardStatus(refresh)` and peripheral controls (headlight, dual-channel fan policy/duty/power, RGB LED policy/color, radar power, IMU/MCU reset); added error codes `-9` (disabled/unsupported) and `-10` (not in `"custom"` policy); requires server ≥ 1.4.0 |
 | v1.4.6  | 2026-12-10 | Initial public release: supports C1 / C1W / E1 / E1W / X1W models across C++, ROS 2, and Android; includes motion control (action passthrough & policy switching), multi-client token arbitration & role isolation, built-in 3s auto-heartbeat & `-7` server-restart auto-reconnection, explicit `ReleaseControl()`, 100 Hz / 1 kHz state telemetry, and bilingual online API documentation site |

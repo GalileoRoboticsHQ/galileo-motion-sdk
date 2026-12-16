@@ -4,7 +4,7 @@
 - **Namespace**: `galileo::robot::e1` (aliases: `c1`, `c1w`, `e1w`, `x1w`)
 
 ::: tip Non-Blocking Local Snapshots
-Except for the RPC methods (`GetServerVersion()`, `SetRobotControlMode()`, `GetControlIdentity()`, `IsControlMine()`), every state getter reads directly from a local **pub/sub cache snapshot** in microseconds without ever blocking. Before the first frame arrives, clean default values are returned.
+Telemetry getters (battery, joints, IMU, joystick, GNSS/RTK, UWB) read directly from a local **pub/sub cache snapshot** in microseconds without ever blocking; before the first frame arrives, clean default values are returned. Control/query RPCs (`GetServerVersion()`, `SetRobotControlMode()`, `GetControlIdentity()`, `IsControlMine()`, `GetExternalSensors()`, `GetMcuBoardStatus()`, `GetFanDefaultProfile()`, `GetRobotCapabilities()`, `GetSystemStatusJson()`, `GetJointOverTempStatus()`) execute synchronously over ZMQ RPC.
 :::
 
 ## Initialization & Bandwidth Control
@@ -18,7 +18,7 @@ void Init();
 void Init(bool subscribe_high_rate_data);
 ```
 
-- `subscribe_high_rate_data = true` (default for `Init()`): subscribes to all 10 telemetry topics including the three 1 kHz streams.
+- `subscribe_high_rate_data = true` (default for `Init()`): subscribes to all telemetry topics including GNSS/UWB and the three 1 kHz streams.
 - `subscribe_high_rate_data = false`: disables the three 1 kHz streams (`sdk_status_joint_state`, `sdk_status_imu`, `sdk_status_user_command_scale`, ~**2 MB/s** combined). Strongly recommended on **Wi-Fi / mobile** links to avoid queuing latency on uplink commands.
 
 ## Roles, Modes & Version Queries
@@ -29,8 +29,8 @@ void Init(bool subscribe_high_rate_data);
 | `bool SetRobotControlMode(const std::string& mode)` | Switch control mode (`"GalileoClientSdkControl"` / `"GalileoJoystickControl"`); auto-re-registers on `-7`. |
 | `bool IsControlMine()` | Query whether this process holds SDK control ownership (auto-re-registers on `-7`). |
 | `std::string GetControlIdentity()` | Returns `"mode\|role"`, e.g. `"GalileoClientSdkControl\|thirdparty-nav"` or `"GalileoJoystickControl\|gamepad"` (empty string on legacy servers). |
-| `std::string GetSdkVersion()` | Returns SDK version string (e.g. `"1.4.6"`). |
-| `std::string GetServerVersion()` | Queries on-robot server version via RPC (empty string if unsupported or unreachable). |
+| `std::string GetSdkVersion()` | Returns SDK version string (e.g. `"1.6.5"`). |
+| `std::string GetServerVersion()` | Queries on-robot server version via RPC (e.g. `"1.5.5"`; empty string if unsupported or unreachable). |
 
 ## Telemetry Getters
 
@@ -47,14 +47,33 @@ void Init(bool subscribe_high_rate_data);
 | `GetRobotMotionStatus()` | `std::string` | Active motion state (`joint_default`, `joint_down`, `rl_control`, `passive`, etc.) | `""` |
 | `GetRobotPolicyStatus()` | `int` | Active locomotion policy numeric code | `-1` |
 
-### GPS, Temperatures & Joystick (10 Hz / 100 Hz)
+### Adaptive External Sensors (GNSS / RTK / UWB), Temps & Joystick (10 Hz / 100 Hz)
+
+::: warning Breaking Change in v1.6.0
+Legacy `GetRobotGgaData()` / `GetRobotRmcData()` were removed in v1.6.0 and replaced by `GetRobotGnssData()` and `GetRobotUwbData()`. When a sensor is unplugged or times out, `device_present == 0` and `device_state == 0 (NOT_PRESENT)`.
+:::
 
 | Method | Return Type | Description |
 | :--- | :--- | :--- |
-| `GetRobotGgaData()` | `RobotGgaData` | GPS GGA fix (latitude, longitude, altitude, satellites) |
-| `GetRobotRmcData()` | `RobotRmcData` | GPS RMC status (valid flag, speed in knots) |
+| `GetRobotGnssData()` | `RobotGnssData` | Primary GNSS fix (RTK-first by default, switchable via `SetGnssSource()`; server ≥ 1.5.0) |
+| `GetRobotRtkData()` | `RobotGnssData` | Dedicated RTK channel telemetry (server ≥ 1.5.0) |
+| `GetRobotGpsData()` | `RobotGnssData` | Standalone 4G-GPS channel telemetry (`device_present == 0` if not equipped) |
+| `GetRobotGnssSystemData()` | `RobotGnssSystemData` | Full GNSS system snapshot (`active_source` / `preferred_source` / `active` / `rtk` / `gps`) |
+| `GetRobotUwbData()` | `RobotUwbData` | UWB ranging / AOA positioning and living-body radar status (server ≥ 1.5.0) |
+| `GetExternalSensors()` | `ExternalSensorInventory` | Live RPC inventory of configured external sensors (presence state, vendor, model, firmware, writability) |
 | `GetJointTemperature()` | `lcm_types::JointTemperature` | Joint driver & motor winding temperatures |
 | `GetJoystickValue()` | `lcm_types::UserCommandData` | Processed joystick velocity (`x`, `y`, `yaw`, 100 Hz) |
+
+### MCU3 Board Status, Capabilities & System Health Diagnostics (RPC)
+
+| Method | Return Type | Description |
+| :--- | :--- | :--- |
+| `GetMcuBoardStatus(bool refresh = false)` | `McuBoardStatus` | MCU3 voltages/current/board temp, dual-channel fan duty & default thermal profile, SoC temp & dominant heat sources, RGB LED, hardware E-Stop source, and capability/permission flags (server ≥ 1.4.0; `refresh=true` forces immediate MCU readback) |
+| `GetFanDefaultProfile()` | `std::string` | Active default fan thermal profile: `"quiet"` / `"balanced"` / `"performance"` (server ≥ 1.5.5; defaults to `"balanced"` on older servers) |
+| `GetRobotCapabilities()` | `RobotCapabilities` | Dynamic per-model peripheral capabilities, policy permissions, and external sensor inventory (server ≥ 1.5.1 with automatic fallback) |
+| `GetRobotCapabilitiesJson()` | `std::string` | Raw capabilities JSON for direct Web / gateway passthrough |
+| `GetSystemStatusJson()` | `std::string` | Full system FSM health JSON (`lifecycle_state`, `system_flags`, `connections`, `active_faults`, `clearable_fault_count`; server ≥ 1.5.2) |
+| `GetJointOverTempStatus()` | `JointOverTempStatus` | Per-joint motor & driver over-temperature diagnostics (index, name, temp, threshold; server ≥ 1.5.4 with automatic fallback) |
 
 ### 1 kHz High-Rate Telemetry (`Init(true)`)
 

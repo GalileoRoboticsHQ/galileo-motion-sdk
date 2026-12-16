@@ -58,8 +58,8 @@ std::string build_status_json(bool charge_state,
                               const std::string& control_mode,
                               const std::string& motion_status,
                               int policy_status,
-                              const galileo::robot::c1::RobotGgaData& gga_data,
-                              const galileo::robot::c1::RobotRmcData& rmc_data,
+                              const galileo::robot::c1::RobotGnssData& gnss_data,
+                              const galileo::robot::c1::RobotUwbData& uwb_data,
                               const lcm_types::JointTemperature& joint_temp) {
     std::ostringstream stream;
     stream << std::boolalpha << std::fixed << std::setprecision(6)
@@ -84,29 +84,40 @@ std::string build_status_json(bool charge_state,
         stream << joint_temp.joint_motor_temp[i];
     }
     stream << "],"
-           << "\"gps\":{"
-           << "\"latitude\":" << gga_data.latitude << ","
-           << "\"longitude\":" << gga_data.longitude << ","
-           << "\"altitude\":" << gga_data.altitude << ","
-           << "\"num_satellites\":" << gga_data.num_satellites << "},"
-           << "\"rmc\":{"
-           << "\"speed_knots\":" << rmc_data.speed_knots << ","
-           << "\"valid\":" << rmc_data.valid << "}"
+           << "\"gnss\":{"
+           << "\"device_present\":" << (gnss_data.device_present != 0) << ","
+           << "\"fix_valid\":" << (gnss_data.fix_valid != 0) << ","
+           << "\"fix_quality\":" << gnss_data.fix_quality << ","
+           << "\"source\":\"" << gnss_data.sensor_id << "\","
+           << "\"latitude\":" << gnss_data.latitude << ","
+           << "\"longitude\":" << gnss_data.longitude << ","
+           << "\"altitude\":" << gnss_data.altitude << ","
+           << "\"num_satellites\":" << gnss_data.num_satellites << ","
+           << "\"speed_knots\":" << gnss_data.speed_knots << "},"
+           << "\"uwb\":{"
+           << "\"device_present\":" << (uwb_data.device_present != 0) << ","
+           << "\"data_valid\":" << (uwb_data.position_valid != 0) << ","
+           << "\"distance_m\":" << uwb_data.distance << ","
+           << "\"angle_deg\":" << uwb_data.angle << ","
+           << "\"pos_x_m\":" << uwb_data.x << ","
+           << "\"pos_y_m\":" << uwb_data.y << "}"
            << "}";
     return stream.str();
 }
 
-std::string build_gps_json(const galileo::robot::c1::RobotGgaData& gga_data,
-                           const galileo::robot::c1::RobotRmcData& rmc_data) {
+std::string build_gps_json(const galileo::robot::c1::RobotGnssData& gnss_data) {
     std::ostringstream stream;
     stream << std::boolalpha << std::fixed << std::setprecision(6)
            << "{"
-           << "\"latitude\":" << gga_data.latitude << ","
-           << "\"longitude\":" << gga_data.longitude << ","
-           << "\"altitude\":" << gga_data.altitude << ","
-           << "\"num_satellites\":" << gga_data.num_satellites << ","
-           << "\"speed_knots\":" << rmc_data.speed_knots << ","
-           << "\"valid\":" << rmc_data.valid
+           << "\"device_present\":" << (gnss_data.device_present != 0) << ","
+           << "\"fix_valid\":" << (gnss_data.fix_valid != 0) << ","
+           << "\"fix_quality\":" << gnss_data.fix_quality << ","
+           << "\"source\":\"" << gnss_data.sensor_id << "\","
+           << "\"latitude\":" << gnss_data.latitude << ","
+           << "\"longitude\":" << gnss_data.longitude << ","
+           << "\"altitude\":" << gnss_data.altitude << ","
+           << "\"num_satellites\":" << gnss_data.num_satellites << ","
+           << "\"speed_knots\":" << gnss_data.speed_knots
            << "}";
     return stream.str();
 }
@@ -256,8 +267,8 @@ private:
         std::string control_mode;
         std::string motion_status;
         int policy_status;
-        galileo::robot::c1::RobotGgaData gga_data;
-        galileo::robot::c1::RobotRmcData rmc_data;
+        galileo::robot::c1::RobotGnssData gnss_data;
+        galileo::robot::c1::RobotUwbData uwb_data;
         lcm_types::JointTemperature joint_temp;
     };
 
@@ -270,8 +281,8 @@ private:
         snapshot.control_mode = robot_state_.GetRobotControlMode();
         snapshot.motion_status = robot_state_.GetRobotMotionStatus();
         snapshot.policy_status = robot_state_.GetRobotPolicyStatus();
-        snapshot.gga_data = robot_state_.GetRobotGgaData();
-        snapshot.rmc_data = robot_state_.GetRobotRmcData();
+        snapshot.gnss_data = robot_state_.GetRobotGnssData();
+        snapshot.uwb_data = robot_state_.GetRobotUwbData();
         snapshot.joint_temp = robot_state_.GetJointTemperature();
         return snapshot;
     }
@@ -353,7 +364,7 @@ private:
             [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                    std::shared_ptr<std_srvs::srv::Trigger::Response> response) {
                 const auto snapshot = collect_snapshot();
-                respond_ok(*response, build_gps_json(snapshot.gga_data, snapshot.rmc_data));
+                respond_ok(*response, build_gps_json(snapshot.gnss_data));
             });
 
         get_status_service_ = create_service<std_srvs::srv::Trigger>(
@@ -369,8 +380,8 @@ private:
                     snapshot.control_mode,
                     snapshot.motion_status,
                     snapshot.policy_status,
-                    snapshot.gga_data,
-                    snapshot.rmc_data,
+                    snapshot.gnss_data,
+                    snapshot.uwb_data,
                     snapshot.joint_temp));
             });
 
@@ -480,18 +491,18 @@ private:
             snapshot.control_mode,
             snapshot.motion_status,
             snapshot.policy_status,
-            snapshot.gga_data,
-            snapshot.rmc_data,
+            snapshot.gnss_data,
+            snapshot.uwb_data,
             snapshot.joint_temp);
         status_publisher_->publish(status_message);
 
         sensor_msgs::msg::NavSatFix gps_message;
         gps_message.header.stamp = now();
         gps_message.header.frame_id = "galileo_gps";
-        gps_message.latitude = snapshot.gga_data.latitude;
-        gps_message.longitude = snapshot.gga_data.longitude;
-        gps_message.altitude = snapshot.gga_data.altitude;
-        gps_message.status.status = snapshot.rmc_data.valid
+        gps_message.latitude = snapshot.gnss_data.latitude;
+        gps_message.longitude = snapshot.gnss_data.longitude;
+        gps_message.altitude = snapshot.gnss_data.altitude;
+        gps_message.status.status = (snapshot.gnss_data.fix_valid != 0)
             ? sensor_msgs::msg::NavSatStatus::STATUS_FIX
             : sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
         gps_message.status.service = sensor_msgs::msg::NavSatStatus::SERVICE_GPS;
@@ -515,9 +526,9 @@ private:
             snapshot.charge_percentage,
             snapshot.control_mode.c_str(),
             snapshot.motion_status.c_str(),
-            snapshot.gga_data.latitude,
-            snapshot.gga_data.longitude,
-            snapshot.gga_data.altitude);
+            snapshot.gnss_data.latitude,
+            snapshot.gnss_data.longitude,
+            snapshot.gnss_data.altitude);
     }
 
     int cmd_timeout_ms_;

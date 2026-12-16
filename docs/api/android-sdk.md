@@ -78,7 +78,7 @@ try (GalileoRobot robot = GalileoRobot.create(context, config)) {
 | `getRobotSystemErrorCode()` / `getRobotBatteryErrorCode()` | `int` | 整机错误码 / 电池错误码 |
 | `getRobotControlMode()` / `getRobotMotionStatus()` | `String` | 当前控制模式 / 运动状态 |
 | `getRobotPolicyStatus()` | `int` | 当前策略数字码 |
-| `getRobotGgaData()` / `getRobotRmcData()` | `RobotGgaData` / `RobotRmcData` | GPS 定位与速度 |
+| `getRobotGnssData()` | `RobotGnssData` | GNSS / RTK 定位数据（v1.6.0 起取代旧 `getRobotGgaData()`/`getRobotRmcData()`，含 `devicePresent`、`presenceState`、`fixValid`、`fixQuality`、`source`、`vendor`、`model`、`latitude`、`longitude`、`altitude`、`numSatellites`、`speedKnots`、`headingDeg`） |
 | `getJointTemperature()` | `JointTemperature` | 关节驱动器与电机温度 |
 | `getJoystickValue()` | `JoystickValue` | 遥控器处理后速度 |
 | `getUserCommandScale()` / `getJointState()` / `getImuData()` | 对应 Model | 1kHz 高频状态（需 `subscribeHighRateData(true)`） |

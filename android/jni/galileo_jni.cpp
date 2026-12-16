@@ -122,25 +122,24 @@ jobject MakeBatteryStatus(JNIEnv* env, const lcm_types::BatteryStatusData& s) {
     return obj;
 }
 
-jobject MakeGgaData(JNIEnv* env, const galileo::robot::e1::RobotGgaData& d) {
-    jclass clazz = env->FindClass("com/galileo/robot/sdk/model/RobotGgaData");
+jobject MakeGnssData(JNIEnv* env, const galileo::robot::e1::RobotGnssData& d) {
+    jclass clazz = env->FindClass("com/galileo/robot/sdk/model/RobotGnssData");
     if (clazz == nullptr) return nullptr;
     jmethodID ctor = env->GetMethodID(clazz, "<init>", "()V");
     jobject obj = env->NewObject(clazz, ctor);
+    env->SetBooleanField(obj, env->GetFieldID(clazz, "devicePresent", "Z"), d.device_present != 0);
+    env->SetIntField(obj, env->GetFieldID(clazz, "presenceState", "I"), d.device_state);
+    env->SetBooleanField(obj, env->GetFieldID(clazz, "fixValid", "Z"), d.fix_valid != 0);
+    env->SetIntField(obj, env->GetFieldID(clazz, "fixQuality", "I"), d.fix_quality);
+    env->SetObjectField(obj, env->GetFieldID(clazz, "source", "Ljava/lang/String;"), env->NewStringUTF(d.sensor_id.c_str()));
+    env->SetObjectField(obj, env->GetFieldID(clazz, "vendor", "Ljava/lang/String;"), env->NewStringUTF(d.vendor.c_str()));
+    env->SetObjectField(obj, env->GetFieldID(clazz, "model", "Ljava/lang/String;"), env->NewStringUTF(d.model.c_str()));
     env->SetDoubleField(obj, env->GetFieldID(clazz, "latitude", "D"), d.latitude);
     env->SetDoubleField(obj, env->GetFieldID(clazz, "longitude", "D"), d.longitude);
     env->SetDoubleField(obj, env->GetFieldID(clazz, "altitude", "D"), d.altitude);
     env->SetIntField(obj, env->GetFieldID(clazz, "numSatellites", "I"), d.num_satellites);
-    return obj;
-}
-
-jobject MakeRmcData(JNIEnv* env, const galileo::robot::e1::RobotRmcData& d) {
-    jclass clazz = env->FindClass("com/galileo/robot/sdk/model/RobotRmcData");
-    if (clazz == nullptr) return nullptr;
-    jmethodID ctor = env->GetMethodID(clazz, "<init>", "()V");
-    jobject obj = env->NewObject(clazz, ctor);
-    env->SetBooleanField(obj, env->GetFieldID(clazz, "valid", "Z"), d.valid);
     env->SetDoubleField(obj, env->GetFieldID(clazz, "speedKnots", "D"), d.speed_knots);
+    env->SetDoubleField(obj, env->GetFieldID(clazz, "headingDeg", "D"), d.heading);
     return obj;
 }
 
@@ -384,13 +383,8 @@ Java_com_galileo_robot_sdk_RobotStateClient_nativeGetRobotPolicyStatus(JNIEnv*, 
 }
 
 JNIEXPORT jobject JNICALL
-Java_com_galileo_robot_sdk_RobotStateClient_nativeGetRobotGgaData(JNIEnv* env, jobject, jlong h) {
-    JNI_GUARD(nullptr, MakeGgaData(env, AsCtx(h)->robot_state->GetRobotGgaData()));
-}
-
-JNIEXPORT jobject JNICALL
-Java_com_galileo_robot_sdk_RobotStateClient_nativeGetRobotRmcData(JNIEnv* env, jobject, jlong h) {
-    JNI_GUARD(nullptr, MakeRmcData(env, AsCtx(h)->robot_state->GetRobotRmcData()));
+Java_com_galileo_robot_sdk_RobotStateClient_nativeGetRobotGnssData(JNIEnv* env, jobject, jlong h) {
+    JNI_GUARD(nullptr, MakeGnssData(env, AsCtx(h)->robot_state->GetRobotGnssData()));
 }
 
 JNIEXPORT jobject JNICALL

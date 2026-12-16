@@ -43,7 +43,7 @@ export default defineConfig({
           { text: '开发指南', link: '/guide/getting-started' },
           { text: 'API 参考', link: '/api/cpp-sport-client' },
           { text: '策略与错误码', link: '/api/policies-and-errors' },
-          { text: 'v1.4.6', link: 'https://github.com/GalileoRoboticsHQ/galileo-motion-sdk/releases/tag/v1.4.6' }
+          { text: 'v1.6.5', link: 'https://github.com/GalileoRoboticsHQ/galileo-motion-sdk/releases/tag/v1.6.5' }
         ],
         sidebar: {
           '/guide/': [
@@ -62,7 +62,7 @@ export default defineConfig({
                 { text: 'C++ RobotStateClient', link: '/api/cpp-robot-state-client' },
                 { text: 'Android Java SDK', link: '/api/android-sdk' },
                 { text: '状态数据模型', link: '/api/data-models' },
-                { text: '支持机型、策略码与错误码', link: '/api/policies-and-errors' }
+                { text: '机型、策略码、错误码与版本说明', link: '/api/policies-and-errors' }
               ]
             }
           ],
@@ -74,7 +74,7 @@ export default defineConfig({
                 { text: 'C++ RobotStateClient（状态查询）', link: '/api/cpp-robot-state-client' },
                 { text: 'Android Java SDK', link: '/api/android-sdk' },
                 { text: '状态数据模型（LCM / Java）', link: '/api/data-models' },
-                { text: '支持机型、策略码与错误码', link: '/api/policies-and-errors' }
+                { text: '机型、策略码、错误码与版本说明', link: '/api/policies-and-errors' }
               ]
             },
             {
@@ -109,7 +109,7 @@ export default defineConfig({
           { text: 'Guide', link: '/en/guide/getting-started' },
           { text: 'API Reference', link: '/en/api/cpp-sport-client' },
           { text: 'Policies & Errors', link: '/en/api/policies-and-errors' },
-          { text: 'v1.4.6', link: 'https://github.com/GalileoRoboticsHQ/galileo-motion-sdk/releases/tag/v1.4.6' }
+          { text: 'v1.6.5', link: 'https://github.com/GalileoRoboticsHQ/galileo-motion-sdk/releases/tag/v1.6.5' }
         ],
         sidebar: {
           '/en/guide/': [
@@ -128,7 +128,7 @@ export default defineConfig({
                 { text: 'C++ RobotStateClient', link: '/en/api/cpp-robot-state-client' },
                 { text: 'Android Java SDK', link: '/en/api/android-sdk' },
                 { text: 'Data Models', link: '/en/api/data-models' },
-                { text: 'Models, Policies & Error Codes', link: '/en/api/policies-and-errors' }
+                { text: 'Models, Policies, Errors & Changelog', link: '/en/api/policies-and-errors' }
               ]
             }
           ],
@@ -140,7 +140,7 @@ export default defineConfig({
                 { text: 'C++ RobotStateClient (Telemetry)', link: '/en/api/cpp-robot-state-client' },
                 { text: 'Android Java SDK', link: '/en/api/android-sdk' },
                 { text: 'Data Models (LCM / Java)', link: '/en/api/data-models' },
-                { text: 'Models, Policies & Error Codes', link: '/en/api/policies-and-errors' }
+                { text: 'Models, Policies, Errors & Changelog', link: '/en/api/policies-and-errors' }
               ]
             },
             {

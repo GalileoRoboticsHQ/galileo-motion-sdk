@@ -30,12 +30,12 @@ features:
     title: 内置 3s 自动心跳与断连自愈
     details: 构造 SportClient 或 GalileoRobot.create() 自动保活，业务层零调用；服务端重启返回 -7 自动以原角色重注册恢复。
   - icon: 📡
-    title: 100Hz / 1kHz 状态遥测订阅
-    details: 基于 Zenoh/HermesMM 的非阻塞本地缓存读取，涵盖电池、关节温度、GPS、IMU、关节状态与摇杆值；移动端可按需关闭 1kHz 高频流。
-  - icon: 📱
-    title: 全平台原生支持
-    details: 提供 Linux x86_64 / aarch64 动态库、ROS 2 Humble 桥接节点及 Android arm64-v8a / x86_64 JNI + Java SDK。
+    title: 100Hz / 1kHz 遥测与自适应外设感知
+    details: 非阻塞本地缓存涵盖电池、关节状态、过温明细、IMU、摇杆以及自适应插拔检测的 RTK / UWB / 4G-GPS 定位与测距数据；移动端可按需关闭 1kHz 流。
+  - icon: 🎛️
+    title: MCU3 外设控制与整机状态健康
+    details: 支持补光灯、静音/均衡/强冷及自定义风扇转速、RGB 灯效（掉电持久化）、雷达电源、上位机硬急停，以及动态能力发现与系统状态机清错。
   - icon: 🛡️
-    title: 安全边界与线程安全
-    details: 1s 速度超时自动归零与 10s 在线看门狗解耦；全 SDK ZMQ RPC 内置串行锁保护，多线程并发调用零冲突。
+    title: 全平台支持与安全边界
+    details: 提供 Linux x86_64 / aarch64、ROS 2 Humble 与 Android arm64-v8a / x86_64 原生库；1s 速度自动归零、10s 在线看门狗解耦与 ZMQ RPC 串行锁保护。
 ---

@@ -34,7 +34,7 @@ Galileo Motion SDK 基于 **HermesMM** 混合通信层，将**强一致性控制
   <line x1="231" y1="145" x2="495" y2="145" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrow-green)" marker-start="url(#arrow-green)"/>
   <text x="363" y="130" text-anchor="middle" fill="#10b981" font-size="11.5" font-weight="600">数据面 Zenoh Pub/Sub (TCP :7450)</text>
   <text x="363" y="162" text-anchor="middle" fill="currentColor" font-size="10" opacity="0.8">上行: sdk_control_user_command_v2 (带令牌)</text>
-  <text x="363" y="177" text-anchor="middle" fill="currentColor" font-size="10" opacity="0.8">下行: 9 路状态遥测 (电池/GPS/关节/IMU/摇杆)</text>
+  <text x="363" y="177" text-anchor="middle" fill="currentColor" font-size="10" opacity="0.8">下行: 10 路状态遥测 (电池/GNSS/UWB/关节/IMU/摇杆)</text>
 
   <!-- Server Box -->
   <rect x="500" y="20" width="244" height="205" rx="10" fill="none" stroke="#6366f1" stroke-width="1.8"/>
@@ -59,7 +59,7 @@ Galileo Motion SDK 基于 **HermesMM** 混合通信层，将**强一致性控制
 - **显式抢占与释权**：
   - `ForceSetControlMode()` 可越过 `-5` 强制接管其他 SDK 客户端（服务端记录审计日志）；
   - `ReleaseControl()` 可幂等、安全地释放自身持有的控制权并切回手柄模式（不会干扰其他 owner）。
-- **急停特例**：`Passive()` 始终免鉴权校验，任何已连接客户端均可触发紧急泄力。
+- **急停特例**：`Passive()`（软泄力）与 `SetHardwareEstop()`（MCU3 上位机硬急停）始终免运动控制权校验，任何已连接客户端均可触发安全保护。
 
 ## 物理手柄优先与角色隔离
 

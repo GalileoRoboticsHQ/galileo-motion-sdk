@@ -5,8 +5,7 @@ import com.galileo.robot.sdk.model.ImuData;
 import com.galileo.robot.sdk.model.JoystickValue;
 import com.galileo.robot.sdk.model.JointState;
 import com.galileo.robot.sdk.model.JointTemperature;
-import com.galileo.robot.sdk.model.RobotGgaData;
-import com.galileo.robot.sdk.model.RobotRmcData;
+import com.galileo.robot.sdk.model.RobotGnssData;
 import com.galileo.robot.sdk.model.UserCommandScale;
 
 /**
@@ -128,14 +127,9 @@ public final class RobotStateClient {
         return nativeGetRobotPolicyStatus(mNativeHandle);
     }
 
-    /** GPS GGA 定位数据 */
-    public RobotGgaData getRobotGgaData() {
-        return nativeGetRobotGgaData(mNativeHandle);
-    }
-
-    /** GPS RMC 运动数据 */
-    public RobotRmcData getRobotRmcData() {
-        return nativeGetRobotRmcData(mNativeHandle);
+    /** GNSS / RTK 定位数据（v1.6.0） */
+    public RobotGnssData getRobotGnssData() {
+        return nativeGetRobotGnssData(mNativeHandle);
     }
 
     /** 关节温度 */
@@ -188,9 +182,7 @@ public final class RobotStateClient {
 
     private native int nativeGetRobotPolicyStatus(long h);
 
-    private native RobotGgaData nativeGetRobotGgaData(long h);
-
-    private native RobotRmcData nativeGetRobotRmcData(long h);
+    private native RobotGnssData nativeGetRobotGnssData(long h);
 
     private native JointTemperature nativeGetJointTemperature(long h);
 

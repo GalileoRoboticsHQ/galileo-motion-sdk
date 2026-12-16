@@ -54,3 +54,20 @@
 | **`-6`** | 当前进程非控制权 owner（含服务端重启回到默认手柄模式） | 重新调用 `SetRobotControlMode("GalileoClientSdkControl")` 申请控制权 |
 | **`-7`** | 令牌非法或未注册（如服务端刚重启） | **SDK 内部已自动以原角色重注册并重试一次**；仅当服务端仍在启动中才会透出，稍后重试即可 |
 | **`-8`** | 物理手柄接管锁激活（物理优先，拒绝所有切控/Force） | 提示用户由手柄交权；无手柄远程运维场景可先调用 `ReleaseGamepadOverride(reason)` 再接管 |
+| **`-9`** | 服务端配置禁用、只读链路、机型无此硬件能力或 MCU3 未就绪 | 先调用 `GetRobotCapabilities()` 判断 `supported && allowed` 再执行控制 |
+| **`-10`** | 外设尚未切换至 `"custom"` 自定义策略 | 先调用 `SetFanControlMode("custom")` 或 `SetLedControlMode("custom")` |
+| **`-11`** | 外部传感器未接入/离线，或系统状态机未就绪 | 检查 `device_present` / `GetExternalSensors()`，确认硬件在线后再操作 |
+| **`-12`** | 目标故障不可清除（活跃物理危险或需硬件复位） | 先排除物理急停或硬件故障源，必要时执行整机断电复位 |
+
+## 版本说明
+
+| SDK 版本 | 发布日期 | 主要更新内容 |
+| :--- | :--- | :--- |
+| **v1.6.5** | 2026-12-16 | 新增默认风扇温控子挡位控制 `SetFanDefaultProfile("quiet"\|"balanced"\|"performance")` 与查询 `GetFanDefaultProfile()`；`McuBoardStatus` 扩展温控模式、SoC 温度及前后区主导热源遥测；配合服务端 ≥ 1.5.5 支持默认挡位、自定义风扇转速与自定义 RGB 灯效掉电持久化 |
+| **v1.6.4** | 2026-12-15 | 新增关节电机与驱动板过温明细查询 `GetJointOverTempStatus()`（`JointOverTempStatus` / `OverTempJointInfo`），支持定位具体过温关节索引、名称、温度与阈值（服务端 ≥ 1.5.4，旧版自动降级） |
+| **v1.6.3** | 2026-12-15 | 新增上位机硬急停接口 `SetHardwareEstop(enable, source)`（MCU3 `0x45`，免运动控制权）；`McuBoardStatus` 新增 `host_estop_active`、`physical_estop_active` 与 `estop_source`（服务端 ≥ 1.5.3） |
+| **v1.6.2** | 2026-12-15 | 新增系统状态机健康查询 `GetSystemStatusJson()` 与可恢复故障清除接口 `ClearSystemFault(item_id)`；新增错误码 `-12`（服务端 ≥ 1.5.2） |
+| **v1.6.1** | 2026-12-14 | 新增整机动态能力发现 `GetRobotCapabilities()` / `GetRobotCapabilitiesJson()` 及 `McuBoardStatus::cap_*` 硬件能力标记（服务端 ≥ 1.5.1，旧版自动降级） |
+| **v1.6.0** | 2026-12-14 | **【破坏性变更】**重构自适应外部传感器（RTK / UWB / 4G-GPS）：移除旧版 `GetRobotGgaData()` / `GetRobotRmcData()` / `GpsStatusData` 及 Android `RobotGgaData` / `RobotRmcData`，新增 `GetRobotGnssData()` / `GetRobotRtkData()` / `GetRobotGpsData()` / `GetRobotGnssSystemData()` / `GetRobotUwbData()` / `GetExternalSensors()` 与全套下行控制接口；Android 新增 `getRobotGnssData()`（`RobotGnssData`）；新增错误码 `-11`；清理 11 个未使用历史 LCM 头文件（服务端 ≥ 1.5.0） |
+| **v1.5.0** | 2026-12-12 | 新增 MCU3 主板状态查询 `GetMcuBoardStatus(refresh)` 与全套外设控制接口（补光灯、风扇策略/占空比/电源、RGB 灯效、雷达电源、IMU/MCU 复位）；新增错误码 `-9` 与 `-10`（服务端 ≥ 1.4.0） |
+| **v1.4.6** | 2026-12-10 | 开源首版发布：支持 C1 / C1W / E1 / E1W / X1W 机型（C++ / ROS 2 / Android）；运动控制、多客户端令牌仲裁、角色隔离、内置 3s 自动心跳与 `-7` 无感重连、100Hz/1kHz 状态遥测订阅与双语文档站 |

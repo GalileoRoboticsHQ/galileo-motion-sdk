@@ -32,7 +32,7 @@ Galileo Motion SDK uses **HermesMM** to cleanly separate a strongly consistent *
   <line x1="231" y1="145" x2="495" y2="145" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrow-green-en)" marker-start="url(#arrow-green-en)"/>
   <text x="363" y="130" text-anchor="middle" fill="#10b981" font-size="11.5" font-weight="600">Data Plane: Zenoh Pub/Sub (TCP :7450)</text>
   <text x="363" y="162" text-anchor="middle" fill="currentColor" font-size="10" opacity="0.8">Uplink: sdk_control_user_command_v2 (token-tagged)</text>
-  <text x="363" y="177" text-anchor="middle" fill="currentColor" font-size="10" opacity="0.8">Downlink: 9 telemetry topics (Battery / GPS / Joints / IMU / Joystick)</text>
+  <text x="363" y="177" text-anchor="middle" fill="currentColor" font-size="10" opacity="0.8">Downlink: 10 telemetry topics (Battery / GNSS / UWB / Joints / IMU / Joystick)</text>
 
   <rect x="500" y="20" width="244" height="205" rx="10" fill="none" stroke="#6366f1" stroke-width="1.8"/>
   <text x="622" y="44" text-anchor="middle" fill="currentColor" font-size="13" font-weight="700">On-Robot GalileoMonitorManager</text>
@@ -56,7 +56,7 @@ When multiple processes or devices connect to the same robot simultaneously, ser
 - **Preemption & Explicit Release**:
   - `ForceSetControlMode()` bypasses `-5` to preempt another SDK client (audited in server logs);
   - `ReleaseControl()` safely and idempotently releases your own ownership without disturbing other owners.
-- **Safety E-Stop Exception**: `Passive()` always bypasses ownership checks so any connected client can trigger an emergency stop.
+- **Safety E-Stop Exception**: Both `Passive()` (soft slack) and `SetHardwareEstop()` (MCU3 host hardware E-Stop) always bypass motion ownership checks so any connected client can trigger safety protection.
 
 ## Physical Gamepad Priority & Role Isolation
 

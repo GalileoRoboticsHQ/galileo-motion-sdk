@@ -145,14 +145,44 @@ void print_robot_snapshot(galileo::robot::e1::RobotStateClient& robot_state) {
     }
     std::cout << "]" << std::endl;
 
-    const auto gga_data = robot_state.GetRobotGgaData();
-    std::cout << "[GGA] Lat: " << std::fixed << std::setprecision(6)
-              << gga_data.latitude << ", Lon: " << gga_data.longitude
-              << ", Alt: " << gga_data.altitude << "m, Sats: " << gga_data.num_satellites << std::endl;
+    {
+        const auto saved_flags = std::cout.flags();
+        const auto saved_prec = std::cout.precision();
 
-    const auto rmc_data = robot_state.GetRobotRmcData();
-    std::cout << "[RMC] Speed: " << rmc_data.speed_knots
-              << " knots, Valid: " << (rmc_data.valid ? "YES" : "NO") << std::endl;
+        const auto gnss_data = robot_state.GetRobotGnssData();
+        std::cout << "[GNSS] Present: " << (gnss_data.device_present ? "YES" : "NO")
+                  << ", Fix: " << (gnss_data.fix_valid ? "YES" : "NO")
+                  << " (qual=" << gnss_data.fix_quality << ", src=" << gnss_data.sensor_id << ")"
+                  << ", Lat: " << std::fixed << std::setprecision(6) << gnss_data.latitude
+                  << ", Lon: " << gnss_data.longitude
+                  << ", Alt: " << std::setprecision(2) << gnss_data.altitude
+                  << "m, Sats: " << gnss_data.num_satellites
+                  << ", Speed: " << gnss_data.speed_knots << " knots";
+        if (gnss_data.attitude_valid) {
+            std::cout << ", Heading: " << std::setprecision(1) << gnss_data.heading << "deg";
+        }
+        std::cout << std::endl;
+
+        const auto uwb_data = robot_state.GetRobotUwbData();
+        std::cout << "[UWB] Present: " << (uwb_data.device_present ? "YES" : "NO")
+                  << ", Valid: " << (uwb_data.position_valid ? "YES" : "NO")
+                  << ", Dist: " << std::fixed << std::setprecision(2) << uwb_data.distance << "m"
+                  << ", Angle: " << std::setprecision(1) << uwb_data.angle << "deg"
+                  << ", Pos: (" << std::setprecision(2) << uwb_data.x << ", " << uwb_data.y << ")"
+                  << " [hb=" << uwb_data.heart_cnt
+                  << ", rng=0x" << std::hex << uwb_data.range_status
+                  << ", rdr=0x" << uwb_data.radar_status << std::dec
+                  << ", conf=" << uwb_data.pos_confidence << "]";
+        if (uwb_data.sentry_valid) {
+            std::cout << " [Sentry living=" << static_cast<int>(uwb_data.living_body_detected)
+                      << ", touch=" << static_cast<int>(uwb_data.head_touched)
+                      << ", dist=" << std::setprecision(2) << uwb_data.sentry_distance_m << "m]";
+        }
+        std::cout << std::endl;
+
+        std::cout.flags(saved_flags);
+        std::cout.precision(saved_prec);
+    }
 
     // 1kHz 高频透传: 关节状态 (mc 侧 utime 当前恒为 0, 以 joint_num 判断是否有数据)
     const auto joint_state = robot_state.GetJointState();

@@ -30,12 +30,12 @@ features:
     title: Built-In 3s Auto-Heartbeat & Reconnect
     details: Zero boilerplate keepalive out of the box on C++, ROS 2, and Android. Automatically re-registers with the original role on server restart (-7).
   - icon: 📡
-    title: 100 Hz / 1 kHz State Telemetry
-    details: Non-blocking pub/sub snapshot getters for battery, joint temperatures, GPS, IMU, joint states, and joystick velocity — with opt-in 1 kHz streams for Wi-Fi mobile apps.
-  - icon: 📱
-    title: Cross-Platform Native Libraries
-    details: Prebuilt libraries for Linux x86_64 & aarch64, ROS 2 Humble bridge examples, and Android arm64-v8a / x86_64 JNI + Java SDK.
+    title: 100 Hz / 1 kHz Telemetry & Adaptive Sensors
+    details: Non-blocking local snapshots for battery, joint states, per-joint over-temp diagnostics, IMU, joystick, plus adaptive plug-and-play RTK / UWB / 4G-GPS telemetry.
+  - icon: 🎛️
+    title: MCU3 Peripherals & System Health
+    details: Control headlight, quiet/balanced/performance & custom fan duty, RGB LED (with reboot persistence), radar power, host hardware E-Stop, dynamic capabilities, and FSM fault clearing.
   - icon: 🛡️
-    title: Safety-First & Thread-Safe
-    details: Independent 1s velocity auto-zero and 10s communication watchdog; internal ZMQ RPC serialization prevents multi-thread socket races.
+    title: Cross-Platform & Safety-First
+    details: Prebuilt native libraries for Linux x86_64 / aarch64, ROS 2 Humble, and Android arm64-v8a / x86_64; decoupled 1s velocity auto-zero, 10s watchdog, and thread-safe RPC serialization.
 ---

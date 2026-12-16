@@ -6,10 +6,12 @@
 此仓库是 Galileo 四足/轮足机器人的高层运动控制与整机状态遥测开发工具包（支持 **C++ / ROS 2 / Android**）。
 
 ## 2. 功能特性
-- 实时控制机器人运动（前进、后退、转向等）
-- 获取机器人当前位置、速度、电池状态等信息
-- 支持多种通信协议与机器人硬件交互
-- 提供友好的API接口供上层应用调用
+- 实时控制机器人运动（前进、后退、转向、姿态动作与策略切换）
+- 多客户端令牌仲裁、物理手柄优先保护、角色隔离与内置 3s 自动心跳自愈
+- 100Hz / 1kHz 状态遥测（电池、关节温度/过温明细、关节状态、IMU、摇杆）
+- 自适应外部定位感知（RTK / UWB / 独立 4G-GPS 插拔检测、数据源切换与下行配置）
+- MCU3 外设控制（补光灯、风扇静音/均衡/强冷及自定义转速、RGB 灯效、雷达电源、上位机硬急停）与整机动态能力/状态机健康查询
+- 跨平台支持 Linux (`x86_64` / `aarch64`) C++、ROS 2 Humble 与 Android (`arm64-v8a` / `x86_64`)
 
 ## 3. 目录结构
 ```
@@ -141,12 +143,22 @@ int code = state.GetRobotPolicyStatus();  // 查询当前策略数字码
 ### 6.4 状态查询接口（RobotStateClient）
 | 接口 | 说明 |
 | :--- | :--- |
-| `std::string GetSdkVersion();` | SDK 自身版本号 |
+| `std::string GetSdkVersion();` | SDK 自身版本号（如 `"1.6.5"`） |
 | `std::string GetServerVersion();` | 机器人服务端版本号，用于版本兼容判断 |
 | `lcm_types::UserCommandScaleData GetUserCommandScale();` | 运动控制速度缩放系数（服务端 1kHz 透传） |
 | `lcm_types::JointStateData GetJointState();` | 关节状态：位置/速度/力矩（服务端 1kHz 透传） |
 | `lcm_types::ImuData GetImuData();` | IMU：加速度/角速度/四元数（服务端 1kHz 透传） |
 | `lcm_types::UserCommandData GetJoystickValue();` | 摇杆处理后速度：x/y/yaw（服务端按摇杆频率 100Hz 广播） |
+| `RobotGnssData GetRobotGnssData();` | 当前主 GNSS 定位数据（默认 RTK 优先，可切换，支持自适应插拔检测，服务端 ≥ 1.5.0） |
+| `RobotGnssData GetRobotRtkData();` / `GetRobotGpsData();` | 单独查询 RTK 通道 / 独立 4G-GPS 通道数据（服务端 ≥ 1.5.0） |
+| `RobotGnssSystemData GetRobotGnssSystemData();` | 完整 GNSS 系统快照（`active_source` / `preferred_source` / `active` / `rtk` / `gps`） |
+| `RobotUwbData GetRobotUwbData();` | UWB 测距/AOA 定位与活体雷达状态（服务端 ≥ 1.5.0） |
+| `ExternalSensorInventory GetExternalSensors();` | RPC 查询所有已配置外部传感器的在线状态、型号、版本与写权限（服务端 ≥ 1.5.0） |
+| `McuBoardStatus GetMcuBoardStatus(bool refresh = false);` | MCU3 主板状态、两路风扇转速与温控挡位、RGB 灯效、硬急停来源与能力标记（服务端 ≥ 1.4.0） |
+| `std::string GetFanDefaultProfile();` | 查询默认风扇温控子挡位：`"quiet"` / `"balanced"` / `"performance"`（服务端 ≥ 1.5.5） |
+| `RobotCapabilities GetRobotCapabilities();` / `GetRobotCapabilitiesJson();` | 动态查询当前机型硬件能力、策略权限与扩展传感器清单（服务端 ≥ 1.5.1，旧版自动降级） |
+| `std::string GetSystemStatusJson();` | 查询整机系统状态机阶段、安全标志、子系统在线状态与活跃故障 JSON（服务端 ≥ 1.5.2） |
+| `JointOverTempStatus GetJointOverTempStatus();` | 查询关节电机与驱动板过温明细（过温关节索引、名称、当前温度与阈值，服务端 ≥ 1.5.4） |
 
 以上三个 1kHz 接口的数据由机器人服务端从运动控制侧订阅后原样透传（话题 `sdk_status_user_command_scale` / `sdk_status_joint_state` / `sdk_status_imu`），getter 返回**最新一帧快照**；服务端尚未开始广播时返回默认构造值（不阻塞）。
 
@@ -321,6 +333,44 @@ robot_control.ReleaseControl();
 | `-8` | 物理手柄接管锁激活（物理优先，拒绝所有客户端切控/Force） | 提示手柄正在接管；需手柄按交权键，或远程运维先调 `ReleaseGamepadOverride(reason)` 解锁后再接管 |
 | `-1` | 网络/RPC 超时或旧版服务端不支持该接口 | 检查网络连接、服务端进程状态或服务端版本 |
 | `-2` / `-3` / `-4` | 参数非法/状态不支持等底层控制错误 | 沿用原服务端动作/模式切换错误语义，检查目标动作或策略名 |
+| `-9` | 服务端配置禁用、只读链路、机型无此硬件能力或 MCU3 未就绪 | 先通过 `GetRobotCapabilities()` 判断 `supported && allowed` 再下发控制 |
+| `-10` | 外设尚未切换至 `"custom"` 自定义策略 | 先调用 `SetFanControlMode("custom")` 或 `SetLedControlMode("custom")` |
+| `-11` | 外部传感器未接入/离线，或系统状态机未就绪 | 检查 `device_present` / `GetExternalSensors()`，确认硬件在线后再下发 |
+| `-12` | 目标故障不可清除（活跃物理危险或需硬件复位） | 先排除物理急停/硬件故障源，必要时执行整机断电复位 |
+
+### 6.8 MCU3 外设控制、温控挡位与上位机硬急停
+
+以下接口均**不校验运动控制权**（任意已连接客户端均可按服务端策略调用，具体受机型硬件能力与服务端配置约束）：
+
+| 接口（`SportClient`） | 说明 | 服务端要求 |
+| :--- | :--- | :---: |
+| `SetLightControl(bool on)` | 补光灯开关（MCU3 `0x41`） | ≥ 1.4.0 |
+| `SetFanControlMode("default" \| "custom")` | 切换风扇策略：`"default"` 温控接管 / `"custom"` SDK 自定义 | ≥ 1.4.0 |
+| `SetFanDefaultProfile("quiet" \| "balanced" \| "performance")` | 切换 `default` 温控策略子挡位（静音 / 均衡 / 强冷），掉电持久化 | ≥ 1.5.5 |
+| `SetFanDuty(int16_t ch1_pct, int16_t ch2_pct)` | 设置两路风扇占空比（`0~100%`，`-1` 保持不变，需先切 `custom`；≥ 1.5.5 支持掉电持久化） | ≥ 1.4.0 |
+| `SetFanPower(bool on)` | 风扇总电源开关（需先切 `custom`） | ≥ 1.4.0 |
+| `SetLedControlMode("default" \| "custom")` | 切换 RGB 指示灯策略：`"default"` 系统状态机控灯 / `"custom"` 自定义 | ≥ 1.4.0 |
+| `SetLedColor(r, g, b, period_ms, mode)` | 设置 RGB 亮度（`0~100`）、周期（`≥ 100ms`）与模式（`0` 常亮 / `1` 闪烁 / `2` 呼吸；≥ 1.5.5 掉电持久化） | ≥ 1.4.0 |
+| `SetRadarPower(bool on)` | 雷达电源开关（MCU3 `0x50`） | ≥ 1.4.0 |
+| `ResetImu()` / `ResetMcu()` | IMU 硬件复位 / MCU3 软件复位（高危操作，USB 将短暂断连） | ≥ 1.4.0 |
+| `SetHardwareEstop(bool enable, const std::string& source = "sdk")` | 上位机硬急停触发/解除（MCU3 `0x45`），`source` 支持 `"sdk"` / `"web"` / `"joystick"`，同步联动 `McuBoardStatus::estop_source` | ≥ 1.5.3 |
+
+### 6.9 自适应外部传感器（RTK / UWB / 4G-GPS）
+
+> **v1.6.0 升级说明**：旧版 `GetRobotGgaData()` / `GetRobotRmcData()`（含 Android `RobotGgaData` / `RobotRmcData`）已移除，统一升级为支持插拔自适应检测与多源切换的 `RobotGnssData` / `RobotUwbData`。当外设未接入或通信超时，`device_present == 0` 且 `device_state == 0 (NOT_PRESENT)`。
+
+- **读取接口（`RobotStateClient`）**：`GetRobotGnssData()`（当前主源，默认 RTK 优先）、`GetRobotRtkData()`、`GetRobotGpsData()`、`GetRobotGnssSystemData()`、`GetRobotUwbData()`、`GetExternalSensors()`；Android 对应 `RobotStateClient.getRobotGnssData()`。
+- **下行控制（`SportClient`，免运动控制权）**：
+  - GNSS 源与独立 GPS：`SetGnssSource("rtk"|"gps"|"auto")`（目标源离线返回 `-11` 并保持当前源不变）、`SetGpsPower(enable)`；
+  - RTK 配置：`SetRtkDiffLink(mode, save_and_reboot)`、`SetRtkNtripConfig(...)`、`SetRtk4gEnable(...)`、`SetRtkMessageRate(msg, interval_sec, port)`（最高 10Hz / `≥ 0.1s`）、`ActivateRtkAccount(...)`、`SaveRtkConfig()`、`RebootRtk()`、`SendRtkCommand(raw_cmd, resp)`；
+  - UWB 配置：`SetUwbRanging(enable, session_id)`、`SetUwbSentry(cmd)`、`SetUwbStartMode(mode)`、`SetUwbPositionOutput(mode)`、`SwitchUwbTarget(...)`、`SetUwbOffsets(angle_deg, dist_cm)`、`RebootUwb()`；
+  - 通用扩展入口：`ControlExternalSensor(sensor_id, action, params_json, response_out)`。
+
+### 6.10 动态能力发现、系统健康与过温诊断
+
+- **动态能力发现（≥ 1.5.1）**：调用 `GetRobotCapabilities()` 或 `GetRobotCapabilitiesJson()` 获取机型标识、各 MCU 外设 `supported`/`allowed` 权限及已配置的扩展传感器清单，便于上层业务按机型自适应展示与控制。
+- **系统状态机与清错（≥ 1.5.2）**：调用 `GetSystemStatusJson()` 获取生命周期阶段（`booting`/`ready`/`degraded`/`fault`/`estop`）、安全标志、子系统在线状态及活跃故障明细；对可恢复/已锁存故障调用 `SportClient::ClearSystemFault(item_id)`（传空串清除全部可清除故障）。
+- **关节过温明细（≥ 1.5.4）**：调用 `GetJointOverTempStatus()` 获取全量关节名称、最高温及触发过温保护的电机与驱动板明细列表（`overtemp_motors` / `overtemp_drivers`）。
 
 ## 7. 示例程序
 查看 [examples/](examples/) 目录了解更多的使用示例
@@ -373,4 +423,11 @@ normal 示例中的 `-n` / `--loop-count` 用于配置整套运动指令的执�
 ## 10. SDK版本说明
 | SDK版本 | 发布日期 | 主要更新内容 |
 |---------|------------|----------------------|
+| v1.6.5  | 2026-12-16 | 新增默认风扇温控子挡位控制 `SetFanDefaultProfile("quiet"\|"balanced"\|"performance")` 与查询 `GetFanDefaultProfile()`；`McuBoardStatus` 新增温控模式、SoC 温度及前后区主导热源遥测；配合服务端 ≥ 1.5.5 支持默认挡位、自定义风扇转速与自定义 RGB 灯效掉电持久化 |
+| v1.6.4  | 2026-12-15 | 新增关节电机与驱动板过温明细查询 `GetJointOverTempStatus()`（`JointOverTempStatus` / `OverTempJointInfo`），支持定位具体过温关节名称、温度与阈值（服务端 ≥ 1.5.4，旧版自动降级） |
+| v1.6.3  | 2026-12-15 | 新增上位机硬急停接口 `SetHardwareEstop(enable, source)`（MCU3 `0x45`，免运动控制权）；`McuBoardStatus` 新增 `host_estop_active`、`physical_estop_active` 与 `estop_source`（区分手柄/网页/SDK/硬件急停来源，服务端 ≥ 1.5.3） |
+| v1.6.2  | 2026-12-15 | 新增系统状态机健康查询 `GetSystemStatusJson()` 与可恢复故障清除接口 `ClearSystemFault(item_id)`；新增错误码 `-12`（故障不可清除）；服务端 ≥ 1.5.2 |
+| v1.6.1  | 2026-12-14 | 新增整机动态能力发现 `GetRobotCapabilities()` / `GetRobotCapabilitiesJson()`，并在 `McuBoardStatus` 中暴露 `cap_*` 硬件能力标记，支持按机型自适应外设控制（服务端 ≥ 1.5.1，旧版自动降级） |
+| v1.6.0  | 2026-12-14 | **【破坏性变更】**重构自适应外部传感器（RTK / UWB / 独立 4G-GPS）：移除旧版 `GetRobotGgaData()` / `GetRobotRmcData()` / `GpsStatusData` 及 Android `RobotGgaData` / `RobotRmcData`，新增 `GetRobotGnssData()` / `GetRobotRtkData()` / `GetRobotGpsData()` / `GetRobotGnssSystemData()` / `GetRobotUwbData()` / `GetExternalSensors()` 与全套下行控制接口；Android 同步提供 `getRobotGnssData()`（`RobotGnssData`）；新增错误码 `-11`；清理 11 个未使用的历史 LCM 头文件（服务端 ≥ 1.5.0） |
+| v1.5.0  | 2026-12-12 | 新增 MCU3 主板状态查询 `GetMcuBoardStatus(refresh)` 与全套外设控制接口（补光灯、两路风扇策略/占空比/电源、RGB 指示灯策略/颜色、雷达电源、IMU/MCU 复位）；新增错误码 `-9`（配置禁用/无能力）与 `-10`（未开启自定义策略）；服务端 ≥ 1.4.0 |
 | v1.4.6  | 2026-12-10 | 开源首版发布：支持 C1 / C1W / E1 / E1W / X1W 机型（C++ / ROS 2 / Android）；涵盖运动控制（动作透传与策略切换）、多客户端令牌仲裁与角色隔离、内置 3s 自动心跳与服务端重启 `-7` 无感重连、显式释放控制权 `ReleaseControl()`，以及 100Hz/1kHz 状态遥测订阅与中英文现代 API 文档站 |

@@ -22,7 +22,7 @@ import com.galileo.robot.sdk.GalileoRobotConfig;
 import com.galileo.robot.sdk.GalileoSdkException;
 import com.galileo.robot.sdk.RobotStateClient;
 import com.galileo.robot.sdk.model.JointTemperature;
-import com.galileo.robot.sdk.model.RobotGgaData;
+import com.galileo.robot.sdk.model.RobotGnssData;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -422,9 +422,11 @@ public class MainActivity extends Activity {
                     .append('\n');
             sb.append("充电状态 : ").append(robot.getStateClient().getChargeState()).append('\n');
             sb.append("整机错误 : ").append(robot.getStateClient().getRobotSystemErrorCode()).append('\n');
-            RobotGgaData gps = robot.getStateClient().getRobotGgaData();
-            sb.append("GPS      : lat=").append(gps.latitude).append(" lon=").append(gps.longitude)
-                    .append(" 卫星=").append(gps.numSatellites).append('\n');
+            RobotGnssData gnss = robot.getStateClient().getRobotGnssData();
+            sb.append("GNSS     : present=").append(gnss.devicePresent)
+                    .append(" fix=").append(gnss.fixValid)
+                    .append(" lat=").append(gnss.latitude).append(" lon=").append(gnss.longitude)
+                    .append(" 卫星=").append(gnss.numSatellites).append('\n');
             JointTemperature jt = robot.getStateClient().getJointTemperature();
             sb.append("关节温度 : ");
             for (float t : jt.jointDriverTemp) sb.append(String.format("%.0f ", t));
